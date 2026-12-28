@@ -498,6 +498,43 @@
         }
       };
 
+      const handleResendVerification = async () => {
+        setAuthErr('');
+        setAuthOk('');
+
+        if (!supabaseClient) {
+          setAuthErr('Service unavailable. Please try again later.');
+          return;
+        }
+
+        if (!authEmail.trim()) {
+          setAuthErr('Enter your email address first.');
+          return;
+        }
+
+        setAuthBusy(true);
+
+        try {
+          const { error } = await supabaseClient.auth.resend({
+            type: 'signup',
+            email: authEmail.trim(),
+            options: {
+              emailRedirectTo: window.location.origin
+            }
+          });
+
+          if (error) throw error;
+
+          setAuthOk(
+            'Verification email sent! Check your inbox and spam folder, then tap the confirmation link.'
+          );
+        } catch (err) {
+          setAuthErr(err.message || 'Unable to resend verification email.');
+        } finally {
+          setAuthBusy(false);
+        }
+      };
+
 
       const navItems = [
         { key: 'dashboard', label: 'Dashboard', icon: 'dash' },
@@ -879,6 +916,18 @@
                     <h2 className="text-xl font-extrabold capitalize">{authMode} (Customer Only)</h2>
                     {authErr && <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200">{authErr}</div>}
                     {authOk && <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-200">{authOk}</div>}
+
+                    {authMode === 'login' && (
+                      <button
+                        type="button"
+                        onClick={handleResendVerification}
+                        disabled={authBusy}
+                        className="w-full py-2.5 rounded-xl bg-white/5 border border-white/15 text-[#60A5FA] text-xs font-bold"
+                      >
+                        {authBusy ? 'Please wait...' : 'Resend Verification Email'}
+                      </button>
+                    )}
+
                     {authMode === 'register' && <input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="Full Name" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/15 outline-none" />}
                     {authMode !== 'reset' && <input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="Email Address" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/15 outline-none" />}
                     {authMode !== 'forgot' && <input type="password" value={authPass} onChange={(e) => setAuthPass(e.target.value)} placeholder="Password" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/15 outline-none" />}
