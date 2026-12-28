@@ -890,7 +890,7 @@
                             <button type="submit" disabled={payLoading} className="w-full py-3.5 rounded-xl bg-[#1E6BFF] font-bold text-sm">{payLoading ? 'Connecting to Paystack...' : 'Continue to Paystack'}</button>
                           </form>
                         </div>
-                        <div className="lg:col-span-7 qm-glass-card rounded-2xl p-6"><h2 className="font-extrabold text-lg mb-4">Transaction History</h2>{txns.length === 0 ? <p className="text-xs text-slate-400 py-10 text-center">No transactions recorded yet.</p> : txns.map((t) => <div key={t.id} className="py-3 border-b border-white/10 flex justify-between text-xs"><span>{t.title} ({t.status})</span><strong>GH₵ {Number(t.amount_ghs || 0).toFixed(2)}</strong></div>)}</div>
+                       <div className="lg:col-span-7 qm-glass-card rounded-2xl p-6"><h2 className="font-extrabold text-lg mb-4">Transaction History</h2>{txns.length === 0 ? <p className="text-xs text-slate-400 py-10 text-center">No transactions recorded yet.</p> : txns.map((t) => <div key={t.id} className="py-3 border-b border-white/10 flex justify-between text-xs"><span>{t.description || t.type || 'Transaction'} ({t.status})</span><strong>GH₵ {Number(t.amount || 0).toFixed(2)}</strong></div>)}</div>
                       </div>
                     </CustomerGate>
                   )}
