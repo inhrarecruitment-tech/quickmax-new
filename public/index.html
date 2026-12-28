@@ -401,39 +401,103 @@
         }
       };
 
+      
       const handleAuthSubmit = async (e) => {
         e.preventDefault();
-        setAuthErr(''); setAuthOk('');
-        if (!supabaseClient) { setAuthErr('Service Unavailable: Configure SUPABASE_URL and SUPABASE_ANON_KEY.'); return; }
+        setAuthErr('');
+        setAuthOk('');
+
+        if (!supabaseClient) {
+          setAuthErr('Service unavailable. Please contact QuickMax support.');
+          return;
+        }
+
         setAuthBusy(true);
+
         try {
           if (authMode === 'login') {
-            const { error } = await supabaseClient.auth.signInWithPassword({ email: authEmail.trim(), password: authPass });
-            if (error) throw error;
-            notify('Signed in successfully.');
+            const { data, error } = await supabaseClient.auth.signInWithPassword({
+              email: authEmail.trim(),
+              password: authPass
+            });
+
+            if (error) {
+              if (
+                error.code === 'email_not_confirmed' ||
+                error.message.toLowerCase().includes('email not confirmed')
+              ) {
+                throw new Error(
+                  'Your email is not verified yet. Please check your inbox and confirm your email before logging in.'
+                );
+              }
+              throw error;
+            }
+
+            if (!data.session) {
+              throw new Error('Login could not be completed. Please try again.');
+            }
+
+            notify('Welcome to QuickMax! You are signed in.');
             go('dashboard');
+
           } else if (authMode === 'register') {
-            if (authPass.length < 8 || authPass !== authConfirm) throw new Error('Passwords must match and be 8+ characters.');
-            const { error } = await supabaseClient.auth.signUp({ email: authEmail.trim(), password: authPass, options: { data: { full_name: authName.trim(), role: 'customer' } } });
+            if (authPass.length < 8 || authPass !== authConfirm) {
+              throw new Error('Passwords must match and contain at least 8 characters.');
+            }
+
+            const { data, error } = await supabaseClient.auth.signUp({
+              email: authEmail.trim(),
+              password: authPass,
+              options: {
+                data: {
+                  full_name: authName.trim(),
+                  role: 'customer'
+                }
+              }
+            });
+
             if (error) throw error;
-            setAuthOk('Account created. Check your email inbox if confirmation is enabled.');
+
+            if (data.session) {
+              setAuthOk('Your account is ready! Your email has been verified. You can now use QuickMax.');
+              go('dashboard');
+            } else {
+              setAuthOk('Registration successful! Please open your email inbox and tap the confirmation link. After confirming, return here and log in.');
+              setAuthMode('login');
+            }
+
           } else if (authMode === 'forgot') {
-            const { error } = await supabaseClient.auth.resetPasswordForEmail(authEmail.trim(), { redirectTo: window.location.origin });
+            const { error } = await supabaseClient.auth.resetPasswordForEmail(
+              authEmail.trim(),
+              { redirectTo: window.location.origin }
+            );
+
             if (error) throw error;
-            setAuthOk('Password reset email sent.');
+
+            setAuthOk('Password reset instructions have been sent to your email. Please check your inbox.');
+
           } else if (authMode === 'reset') {
-            if (authPass.length < 8 || authPass !== authConfirm) throw new Error('Passwords must match and be 8+ characters.');
-            const { error } = await supabaseClient.auth.updateUser({ password: authPass });
+            if (authPass.length < 8 || authPass !== authConfirm) {
+              throw new Error('Passwords must match and contain at least 8 characters.');
+            }
+
+            const { error } = await supabaseClient.auth.updateUser({
+              password: authPass
+            });
+
             if (error) throw error;
-            notify('Password updated.');
+
+            notify('Your password has been updated.');
             go('dashboard');
           }
+
         } catch (err) {
-          setAuthErr(err.message || 'Authentication failed.');
+          setAuthErr(err.message || 'Authentication failed. Please try again.');
         } finally {
           setAuthBusy(false);
         }
       };
+
 
       const navItems = [
         { key: 'dashboard', label: 'Dashboard', icon: 'dash' },
