@@ -423,16 +423,43 @@ async function createVirtualNumber(request, env) {
     return json({ error: "Supplier rejected the purchase. Your wallet has been refunded." }, 400);
   }
 
+  // 5SIM can return an HTTP 200 response containing a plain-text rejection.
+  // Treat a clear no-inventory response as a confirmed failure and refund it.
+  const supplierMessage = String(
+    buy.data?.message || buy.data?.error || ""
+  ).trim();
+
+  if (
+    buy.ok &&
+    /no free phones|no numbers available|no available numbers/i.test(supplierMessage)
+  ) {
+    await db(env, "rpc/fail_quickmax_purchase", {
+      method: "POST",
+      body: JSON.stringify({
+        p_order_id: orderId,
+        p_reason: "5SIM confirmed no inventory: " + supplierMessage,
+      }),
+    });
+
+    return json({
+      error: "This operator has no available numbers. Your wallet has been refunded. Please choose another operator.",
+    }, 409);
+  }
+
   const supplierId = buy.data?.id;
   const phone = buy.data?.phone;
 
-  if (!supplierId || !phone) {
+  if (!supplierId) {
+    // Without a supplier activation ID, automated status checks are impossible.
+    // Keep the order pending rather than guessing whether a purchase occurred.
     return json({
-      error: "Supplier response needs verification. Your order is pending review.",
+      error: "5SIM has not returned an activation reference. Your order is held for review; please do not order again yet.",
       order: { id: orderId, reference, operator },
     }, 202);
   }
 
+  // Persist the activation ID even if the phone number is temporarily absent.
+  // The scheduled checker can then reconcile the supplier order safely.
   await db(
     env,
     `orders?id=eq.${orderId}`,
@@ -441,7 +468,7 @@ async function createVirtualNumber(request, env) {
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         supplier_reference: String(supplierId),
-        phone_number: phone,
+        phone_number: phone || null,
         supplier_cost_usd: Number.isFinite(Number(buy.data.price))
           ? Number(buy.data.price)
           : operatorQuote.supplierCostUsd,
@@ -452,6 +479,13 @@ async function createVirtualNumber(request, env) {
       }),
     }
   );
+
+  if (!phone) {
+    return json({
+      error: "Your supplier activation is being checked. The phone number is not ready yet; please do not place another order.",
+      order: { id: orderId, reference, operator },
+    }, 202);
+  }
 
   return json({
     success: true,
