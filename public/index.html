@@ -609,7 +609,7 @@
 
       const navItems = [
         { key: 'dashboard', label: 'Dashboard', icon: 'dash' },
-        { key: 'marketplace', label: 'Virtual Numbers', icon: 'globe' },
+        { key: 'services', label: 'Virtual Numbers', icon: 'globe' },
         { key: 'orders', label: 'My Orders', icon: 'orders' },
         { key: 'wallet', label: 'Wallet', icon: 'wallet' },
         { key: 'data-airtime', label: 'Data & Airtime', badge: 'SOON', icon: 'phone' },
@@ -623,7 +623,7 @@
         const q = topSearch.trim().toLowerCase();
         if (!q) return [];
         return [
-          ...COUNTRIES.filter((c) => c.name.toLowerCase().includes(q) || c.dial.includes(q)).slice(0, 4).map((c) => ({ k: c.code, label: `${c.name} (${c.dial})`, sub: 'Country', run: () => { setSelCountry(c.code); go('marketplace'); } })),
+          ...COUNTRIES.filter((c) => c.name.toLowerCase().includes(q) || c.dial.includes(q)).slice(0, 4).map((c) => ({ k: c.code, label: `${c.name} (${c.dial})`, sub: 'Country', run: () => { setSelCountry(c.code); go('services'); } })),
           ...navItems.filter((n) => n.label.toLowerCase().includes(q)).map((n) => ({ k: n.key, label: n.label, sub: 'Page', run: () => go(n.key) })),
         ].slice(0, 6);
       }, [topSearch]);
@@ -743,7 +743,7 @@
                           <div><span className="text-xs font-bold uppercase text-[#60A5FA]">Customer Dashboard</span><h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Welcome back, {user?.fullName.split(' ')[0]}</h1><p className="text-xs text-slate-400">{user?.email}</p></div>
                           <div className="flex gap-2.5">
                             <button onClick={() => user && loadCustomerData(user.id, accessToken)} className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">{dataLoading ? 'Syncing...' : 'Sync'}</button>
-                            <button onClick={() => go('marketplace')} className="px-5 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold qm-electric-shadow">Order Virtual Number &rarr;</button>
+                            <button onClick={() => go('services')} className="px-5 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold qm-electric-shadow">Order Virtual Number &rarr;</button>
                           </div>
                         </div>
 
@@ -766,66 +766,82 @@
                     </CustomerGate>
                   )}
 
+                  {page === 'services' && (
+                    <CustomerGate user={user} authLoading={authLoading} go={go}>
+                      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+                        <div className="qm-navy-gradient rounded-2xl p-6 sm:p-8 border border-white/10">
+                          <div className="text-xs font-bold uppercase tracking-wider text-[#60A5FA]">QuickMax • Virtual number services</div>
+                          <h1 className="text-2xl sm:text-3xl font-extrabold mt-2">Choose your service</h1>
+                          <p className="text-sm text-slate-300 mt-2 max-w-2xl">Start by selecting the app or platform you need a number for. Next, choose your country and available network operator. Live prices are shown before checkout.</p>
+                          <div className="flex items-center gap-2 mt-5 text-xs font-bold">
+                            <span className="px-3 py-2 rounded-lg bg-[#1E6BFF] text-white">1. Service</span><span className="text-slate-500">→</span><span className="px-3 py-2 rounded-lg bg-white/5 text-slate-400">2. Country & operator</span><span className="text-slate-500">→</span><span className="px-3 py-2 rounded-lg bg-white/5 text-slate-400">3. Confirm</span>
+                          </div>
+                        </div>
+                        <div className="flex flex-col sm:flex-row gap-3">
+                          <input value={srvSearch} onChange={(e) => setSrvSearch(e.target.value)} placeholder="Search services..." className="flex-1 px-4 py-3 rounded-xl bg-[#0A1428] border border-white/10 text-sm outline-none focus:border-[#1E6BFF]" />
+                          <select value={srvCat} onChange={(e) => setSrvCat(e.target.value)} className="px-4 py-3 rounded-xl bg-[#0A1428] border border-white/10 text-sm"><option value="All">All categories</option><option value="Messaging">Messaging</option><option value="Productivity">Productivity</option><option value="Fintech & Cloud">Fintech & Cloud</option><option value="Social">Social</option></select>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                          {filteredServices.map((s) => (
+                            <button key={s.id} onClick={() => { setSelService(s.id); setSelOperator(''); go('marketplace'); }} className={`qm-glass-card rounded-2xl p-5 text-left border transition-all hover:border-[#1E6BFF] ${selService === s.id ? 'border-[#1E6BFF] bg-[#1E6BFF]/10' : 'border-white/10'}`}>
+                              <div className="flex items-center justify-between gap-3">
+                                <span className="w-12 h-12 rounded-xl flex items-center justify-center text-sm font-extrabold" style={{ backgroundColor: s.bg, color: s.fg }}>{s.tag}</span>
+                                {selService === s.id && <span className="text-[10px] font-extrabold text-[#60A5FA] uppercase">Selected</span>}
+                              </div>
+                              <h2 className="font-extrabold text-base mt-4">{s.name}</h2>
+                              <p className="text-xs text-slate-400 mt-1">{s.cat}</p>
+                              <div className="mt-5 pt-4 border-t border-white/10 flex justify-between items-center text-xs"><span className="text-slate-400">Choose country next</span><span className="font-bold text-[#60A5FA]">Select service →</span></div>
+                            </button>
+                          ))}
+                        </div>
+                        {filteredServices.length === 0 && <div className="qm-glass-card rounded-xl p-8 text-center text-sm text-slate-400">No services match your search.</div>}
+                      </div>
+                    </CustomerGate>
+                  )}
+
                   {page === 'marketplace' && (
-                    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-                      <div className="qm-navy-gradient rounded-2xl p-6 sm:p-8 border border-white/10 flex flex-col md:flex-row justify-between gap-6">
-                        <div>
-                          <span className="text-xs font-bold text-[#60A5FA] uppercase">20 European Countries &bull; 5SIM Worker API</span>
-                          <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Virtual Numbers Marketplace</h1>
-                          <p className="text-sm text-slate-300 mt-1">Select a country and service to inspect live availability and GH₵ pricing.</p>
-                        </div>
-                        <div className="qm-glass-card rounded-2xl p-4 min-w-[250px] flex flex-col justify-between">
-                          <div className="flex items-center gap-3"><Flag code={currentCountry.code} /><div><div className="font-bold text-sm">{currentCountry.name}</div><div className="text-xs text-slate-400">{currentService.name}</div></div></div>
-                          <div className="mt-3 pt-3 border-t border-white/10 flex justify-between items-center"><span className="text-sm font-extrabold">{activeOperatorQuote ? `GH₵ ${Number(activeOperatorQuote.priceGhs).toFixed(2)}` : 'Quote Unavailable'}</span><button disabled={!activeOperatorQuote} onClick={() => go('order')} className="px-4 py-2 rounded-xl bg-[#1E6BFF] disabled:opacity-40 text-xs font-bold">Continue &rarr;</button></div>
-                        </div>
-                      </div>
-
-                      {quotesErr && <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">{quotesErr}</div>}
-
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                        <div className="lg:col-span-7 qm-glass-card rounded-2xl p-5 space-y-4">
-                          <div className="flex flex-wrap justify-between gap-2 items-center"><h2 className="font-extrabold">1. Select Country ({filteredCountries.length})</h2><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search country..." className="px-3 py-2 rounded-xl bg-[#050811] border border-white/10 text-sm outline-none" /></div>
-                          <div className="flex flex-wrap gap-1.5">{['All', 'Western Europe', 'Northern Europe', 'Central Europe', 'Southern Europe'].map((r) => <button key={r} onClick={() => setRegion(r)} className={`px-3 py-1 rounded-lg text-xs font-bold ${region === r ? 'bg-[#1E6BFF]' : 'bg-white/5 text-slate-300'}`}>{r}</button>)}</div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[420px] overflow-y-auto">
-                            {filteredCountries.map((c) => <button key={c.code} onClick={() => setSelCountry(c.code)} className={`p-3 rounded-xl border flex items-center gap-3 text-left ${selCountry === c.code ? 'bg-[#1E6BFF]/15 border-[#1E6BFF]' : 'bg-[#050811] border-white/10'}`}><Flag code={c.code} /><div><div className="font-bold text-sm">{c.name}</div><div className="text-xs font-mono text-slate-400">{c.dial}</div></div></button>)}
+                    <CustomerGate user={user} authLoading={authLoading} go={go}>
+                      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+                        <div className="qm-navy-gradient rounded-2xl p-6 sm:p-8 border border-white/10 flex flex-col lg:flex-row justify-between gap-5">
+                          <div>
+                            <button onClick={() => go('services')} className="text-xs font-bold text-[#60A5FA] mb-3">← Change service</button>
+                            <div className="text-xs font-bold uppercase tracking-wider text-[#60A5FA]">Step 2 of 3 • Country & operator</div>
+                            <h1 className="text-2xl sm:text-3xl font-extrabold mt-2">Choose your destination</h1>
+                            <p className="text-sm text-slate-300 mt-2">Select a country, then choose an available operator with its live price.</p>
+                          </div>
+                          <div className="qm-glass-card rounded-2xl p-4 min-w-[240px]">
+                            <div className="flex items-center gap-3"><span className="w-11 h-11 rounded-xl flex items-center justify-center text-sm font-extrabold" style={{backgroundColor:currentService.bg,color:currentService.fg}}>{currentService.tag}</span><div><div className="font-extrabold">{currentService.name}</div><div className="text-xs text-slate-400">Selected service</div></div></div>
+                            <button onClick={() => go('order')} disabled={!activeOperatorQuote || quotesLoading} className="mt-4 w-full py-3 rounded-xl bg-[#1E6BFF] disabled:opacity-40 text-sm font-extrabold">Continue to confirmation →</button>
                           </div>
                         </div>
-
-                        <div className="lg:col-span-5 qm-glass-card rounded-2xl p-5 space-y-3">
-                          <div className="flex justify-between items-center"><h2 className="font-extrabold">2. Select Service</h2>{quotesLoading && <span className="text-xs text-[#60A5FA]">Loading...</span>}</div>
-                          <div className="flex gap-2">
-                            <input value={srvSearch} onChange={(e) => setSrvSearch(e.target.value)} placeholder="Search service..." className="flex-1 px-3 py-2 rounded-xl bg-[#050811] border border-white/10 text-sm outline-none" />
-                            <select value={srvCat} onChange={(e) => setSrvCat(e.target.value)} className="px-2.5 py-2 rounded-xl bg-[#050811] border border-white/10 text-xs"><option value="All">All</option><option value="Messaging">Messaging</option><option value="Productivity">Productivity</option><option value="Fintech & Cloud">Fintech</option><option value="Social">Social</option></select>
-                          </div>
-                          <div className="space-y-2 max-h-[380px] overflow-y-auto">
-                            {filteredServices.map((s) => {
-                              const q = quotes.find((item) => item.serviceId === s.id);
-                              return (
-                                <button key={s.id} onClick={() => setSelService(s.id)} className={`w-full p-3 rounded-xl border flex justify-between items-center ${selService === s.id ? 'bg-[#1E6BFF]/15 border-[#1E6BFF]' : 'bg-[#050811] border-white/10'}`}>
-                                  <div className="flex items-center gap-3 text-left"><span className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-extrabold" style={{ backgroundColor: s.bg, color: s.fg }}>{s.tag}</span><div><div className="font-bold text-sm">{s.name}</div><div className="text-[11px] text-slate-400">{q ? `${q.availableCount} available` : 'Awaiting live sync'}</div></div></div>
-                                  <div className="text-xs font-extrabold">{q ? `GH₵ ${Number(q.priceGhs).toFixed(2)}` : <span className="text-amber-300">Coming Soon</span>}</div>
-                                </button>
-                              );
-                            })}
-                          </div>
-                          {activeQuote?.operators?.length > 0 ? (
-                            <div className="pt-3 border-t border-white/10 space-y-2">
-                              <label className="block text-sm font-extrabold">3. Select Network Operator</label>
-                              <select value={activeOperatorQuote?.operator || ''} onChange={(e) => setSelOperator(e.target.value)} className="w-full px-3 py-3 rounded-xl bg-[#050811] border border-white/10 text-sm">
-                                {activeQuote.operators.map((op) => (
-                                  <option key={op.operator} value={op.operator}>
-                                    {op.operator.replace(/[-_]/g, ' ')} — GH₵ {Number(op.priceGhs).toFixed(2)} ({op.availableCount} available)
-                                  </option>
-                                ))}
-                              </select>
-                              <p className="text-[11px] text-slate-400">Each operator has its own live supplier price. QuickMax rechecks the selected operator before charging your wallet.</p>
+                        {quotesErr && <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">{quotesErr}</div>}
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                          <section className="lg:col-span-7 qm-glass-card rounded-2xl p-5 space-y-4">
+                            <div className="flex flex-wrap justify-between gap-3 items-center"><div><h2 className="font-extrabold text-lg">Select country</h2><p className="text-xs text-slate-400 mt-1">Choose where your virtual number should come from.</p></div><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search country..." className="px-3 py-2.5 rounded-xl bg-[#050811] border border-white/10 text-sm outline-none" /></div>
+                            <div className="flex flex-wrap gap-1.5">{['All', 'Western Europe', 'Northern Europe', 'Central Europe', 'Southern Europe', 'North America'].map((r) => <button key={r} onClick={() => setRegion(r)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${region === r ? 'bg-[#1E6BFF]' : 'bg-white/5 text-slate-300'}`}>{r}</button>)}</div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[520px] overflow-y-auto">
+                              {filteredCountries.map((country) => <button key={country.code} onClick={() => { setSelCountry(country.code); setSelOperator(''); }} className={`p-3.5 rounded-xl border flex items-center gap-3 text-left transition ${selCountry === country.code ? 'bg-[#1E6BFF]/15 border-[#1E6BFF]' : 'bg-[#050811] border-white/10 hover:border-white/25'}`}><Flag code={country.code} /><div className="min-w-0"><div className="font-bold text-sm">{country.name}</div><div className="text-xs font-mono text-slate-400">{country.dial} • {country.region}</div></div>{selCountry === country.code && <span className="ml-auto text-[#60A5FA] text-xs font-bold">Selected</span>}</button>)}
                             </div>
-                          ) : (
-                            <p className="text-xs text-amber-300">No operator quotes are currently available for this service and country.</p>
-                          )}
+                          </section>
+                          <section className="lg:col-span-5 qm-glass-card rounded-2xl p-5 space-y-4">
+                            <div className="flex items-center gap-3"><Flag code={currentCountry.code} /><div><h2 className="font-extrabold">{currentCountry.name}</h2><p className="text-xs text-slate-400">Operator availability for {currentService.name}</p></div></div>
+                            {quotesLoading ? <div className="py-10 text-center text-sm text-slate-400">Checking live operator prices…</div> : activeQuote?.operators?.length > 0 ? (
+                              <div className="space-y-2">
+                                {activeQuote.operators.map((op) => <button key={op.operator} onClick={() => setSelOperator(op.operator)} className={`w-full p-4 rounded-xl border text-left flex justify-between items-center gap-3 ${selOperator === op.operator ? 'border-[#1E6BFF] bg-[#1E6BFF]/15' : 'border-white/10 bg-[#050811] hover:border-white/25'}`}><div><div className="font-bold text-sm capitalize">{op.operator.replace(/[-_]/g, ' ')}</div><div className="text-xs text-slate-400 mt-1">{op.availableCount} available</div></div><div className="text-right"><div className="font-extrabold text-sm">GH₵ {Number(op.priceGhs).toFixed(2)}</div>{selOperator === op.operator && <div className="text-[10px] text-[#60A5FA] font-bold uppercase mt-1">Selected</div>}</div></button>)}
+                                <p className="text-[11px] text-slate-400 pt-2">Prices and stock are refreshed from the supplier. QuickMax checks the selected operator again before charging your wallet.</p>
+                              </div>
+                            ) : <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-4 text-sm text-amber-200">{quotesErr || 'No operators are currently available for this service and country. Try another country.'}</div>}
+                            <div className="pt-4 border-t border-white/10 space-y-3">
+                              <div className="flex justify-between text-xs"><span className="text-slate-400">Selected service</span><strong>{currentService.name}</strong></div>
+                              <div className="flex justify-between text-xs"><span className="text-slate-400">Selected country</span><strong>{currentCountry.name}</strong></div>
+                              <div className="flex justify-between text-xs"><span className="text-slate-400">Selected operator</span><strong className="capitalize">{activeOperatorQuote?.operator?.replace(/[-_]/g, ' ') || 'Not selected'}</strong></div>
+                              <div className="flex justify-between items-center"><span className="text-sm text-slate-400">Live price</span><strong className="text-xl">{activeOperatorQuote ? `GH₵ ${Number(activeOperatorQuote.priceGhs).toFixed(2)}` : '—'}</strong></div>
+                              <button onClick={() => go('order')} disabled={!activeOperatorQuote || quotesLoading} className="w-full py-3.5 rounded-xl bg-[#1E6BFF] disabled:opacity-40 text-sm font-extrabold qm-electric-shadow">Continue to confirmation →</button>
+                            </div>
+                          </section>
                         </div>
                       </div>
-                    </div>
+                    </CustomerGate>
                   )}
 
                   {page === 'order' && (
@@ -982,7 +998,7 @@
                   <button onClick={() => go('home')}><Logo /></button>
                   <nav className="hidden lg:flex items-center gap-1 text-sm font-semibold">
                     <button onClick={() => go('home')} className="px-3 py-2 rounded-xl bg-white/10 text-white">Home</button>
-                    <button onClick={() => go('marketplace')} className="px-3 py-2 rounded-xl text-slate-300 hover:text-white">Virtual Numbers</button>
+                    <button onClick={() => go('services')} className="px-3 py-2 rounded-xl text-slate-300 hover:text-white">Virtual Numbers</button>
                     <button onClick={() => go('data-airtime')} className="px-3 py-2 rounded-xl text-slate-300 hover:text-white">Data &amp; Airtime</button>
                     <button onClick={() => go('support')} className="px-3 py-2 rounded-xl text-slate-300 hover:text-white">Support</button>
                   </nav>
@@ -1001,7 +1017,7 @@
                         <span className="inline-block px-3.5 py-1.5 rounded-full bg-[#1E6BFF]/15 border border-[#1E6BFF]/35 text-[#60A5FA] text-xs font-bold">CUSTOMER DIGITAL SERVICES &bull; GH₵</span>
                         <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight">European Virtual Numbers &amp; Digital Services, <span className="text-[#1E6BFF]">Built for Speed &amp; Security.</span></h1>
                         <p className="text-slate-300 text-sm sm:text-base max-w-xl">QuickMax connects customers to 20 European virtual number destinations, Paystack GH₵ wallet funding, and Ghana telecom services.</p>
-                        <div className="flex flex-wrap gap-3"><button onClick={() => go('marketplace')} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] font-bold text-sm qm-electric-shadow">Explore Services &rarr;</button><button onClick={() => go('auth', 'register')} className="px-6 py-3.5 rounded-xl bg-white/5 border border-white/15 font-bold text-sm">Get Started</button></div>
+                        <div className="flex flex-wrap gap-3"><button onClick={() => go('services')} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] font-bold text-sm qm-electric-shadow">Explore Services &rarr;</button><button onClick={() => go('auth', 'register')} className="px-6 py-3.5 rounded-xl bg-white/5 border border-white/15 font-bold text-sm">Get Started</button></div>
                       </div>
                       <div className="lg:col-span-6">
                         <div className="qm-glass-card rounded-2xl p-6 max-w-md mx-auto space-y-4">
@@ -1021,8 +1037,8 @@
                   </section>
 
                   <section className="max-w-7xl mx-auto px-4 space-y-6">
-                    <div className="flex justify-between items-center"><h2 className="text-2xl font-extrabold">Featured European Countries</h2><button onClick={() => go('marketplace')} className="text-sm font-bold text-[#60A5FA]">View all 20 &rarr;</button></div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{COUNTRIES.filter((c) => c.featured).map((c) => <div key={c.code} className="qm-glass-card rounded-2xl p-5 flex justify-between items-center"><div className="flex items-center gap-3"><Flag code={c.code} /><div><div className="font-bold">{c.name}</div><div className="text-xs font-mono text-slate-400">{c.dial} &bull; {c.region}</div></div></div><button onClick={() => { setSelCountry(c.code); go('marketplace'); }} className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Explore</button></div>)}</div>
+                    <div className="flex justify-between items-center"><h2 className="text-2xl font-extrabold">Featured European Countries</h2><button onClick={() => go('services')} className="text-sm font-bold text-[#60A5FA]">View all 20 &rarr;</button></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{COUNTRIES.filter((c) => c.featured).map((c) => <div key={c.code} className="qm-glass-card rounded-2xl p-5 flex justify-between items-center"><div className="flex items-center gap-3"><Flag code={c.code} /><div><div className="font-bold">{c.name}</div><div className="text-xs font-mono text-slate-400">{c.dial} &bull; {c.region}</div></div></div><button onClick={() => { setSelCountry(c.code); go('services'); }} className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Explore</button></div>)}</div>
                   </section>
 
                   <section className="max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-8">
