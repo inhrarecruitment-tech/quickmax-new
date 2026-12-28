@@ -21,7 +21,7 @@ function round2(n) {
 
 function countrySlug(code) {
   const map = {
-    GB: "england", DE: "germany", FR: "france",
+    GB: "england", US: "usa", CA: "canada", DE: "germany", FR: "france",
     NL: "netherlands", BE: "belgium", ES: "spain",
     IT: "italy", PT: "portugal", PL: "poland",
     SE: "sweden", NO: "norway", FI: "finland",
