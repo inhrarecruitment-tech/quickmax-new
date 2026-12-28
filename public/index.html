@@ -1,16 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/config.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>QuickMax | Digital Services &amp; European Virtual Numbers</title>
-  <meta name="theme-color" content="#081B38" />
+  <meta name="theme-color" content="#050811" />
   <meta name="application-name" content="QuickMax" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="QuickMax" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -18,19 +19,82 @@
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #F5F6F8; color: #17243A; overflow-x: hidden; }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 18% 0%, rgba(30, 107, 255, 0.14), transparent 42%),
+        radial-gradient(circle at 86% 12%, rgba(15, 35, 71, 0.55), transparent 48%),
+        #050811;
+      color: #FFFFFF;
+      overflow-x: hidden;
+    }
     input, select, textarea { font-size: 16px; }
-    .qm-card { background: #FFFFFF; border: 1px solid #E2E6EE; box-shadow: 0 1px 3px rgba(8,27,56,0.04), 0 4px 12px rgba(8,27,56,0.03); }
-    .qm-royal-shadow { box-shadow: 0 2px 6px rgba(20, 86, 217, 0.22); }
+    .qm-glass {
+      background: rgba(9, 22, 46, 0.74);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .qm-glass-card {
+      background: linear-gradient(160deg, rgba(15, 35, 71, 0.62) 0%, rgba(8, 17, 36, 0.88) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+    }
+    .qm-navy-gradient {
+      background: linear-gradient(135deg, #09162E 0%, #0E2247 55%, #071022 100%);
+    }
+    .qm-electric-shadow { box-shadow: 0 10px 28px -8px rgba(30, 107, 255, 0.45); }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
   </style>
 </head>
-<body class="bg-[#F5F6F8] text-[#17243A]">
+<body class="bg-[#050811] text-white antialiased">
   <div id="root"></div>
 
   <script type="text/babel">
     const { useState, useMemo, useEffect } = React;
 
+    // =========================================================================
+    // PUBLIC CLIENT CONFIGURATION (NEVER PLACE SECRET KEYS HERE)
+    // =========================================================================
+    const QUICKMAX_CONFIG = {
+      SUPABASE_URL: '',      // e.g. 'https://xxxx.supabase.co'
+      SUPABASE_ANON_KEY: '', // Public anon/publishable key only
+      WORKER_API_URL: '',    // e.g. 'https://quickmax-api.yourname.workers.dev'
+    };
+
+    const hasSupabase = Boolean(
+      QUICKMAX_CONFIG.SUPABASE_URL &&
+      QUICKMAX_CONFIG.SUPABASE_ANON_KEY &&
+      window.supabase?.createClient
+    );
+    const hasWorker = Boolean(QUICKMAX_CONFIG.WORKER_API_URL);
+
+    const supabaseClient = hasSupabase
+      ? window.supabase.createClient(QUICKMAX_CONFIG.SUPABASE_URL, QUICKMAX_CONFIG.SUPABASE_ANON_KEY, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+        })
+      : null;
+
+    async function workerFetch(path, accessToken, options = {}) {
+      if (!hasWorker) {
+        throw new Error('Cloudflare Worker API URL is not configured yet.');
+      }
+      const base = QUICKMAX_CONFIG.WORKER_API_URL.replace(/\/$/, '');
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+      const res = await fetch(`${base}${path}`, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || `Request failed (${res.status})`);
+      return data;
+    }
+
+    // =========================================================================
+    // CATALOGUE & STATIC REFERENCE DATA
+    // =========================================================================
     const COUNTRIES = [
       { code: 'GB', name: 'United Kingdom', dial: '+44', region: 'Western Europe', featured: true },
       { code: 'DE', name: 'Germany', dial: '+49', region: 'Western Europe', featured: true },
@@ -57,40 +121,34 @@
     const SERVICES = [
       { id: 'whatsapp', name: 'WhatsApp', cat: 'Messaging', bg: '#25D366', fg: '#FFF', tag: 'WA' },
       { id: 'telegram', name: 'Telegram', cat: 'Messaging', bg: '#229ED9', fg: '#FFF', tag: 'TG' },
-      { id: 'google', name: 'Google / Gmail', cat: 'Productivity', bg: '#1456D9', fg: '#FFF', tag: 'G' },
-      { id: 'openai', name: 'OpenAI / ChatGPT', cat: 'Productivity', bg: '#081B38', fg: '#FFF', tag: 'AI' },
+      { id: 'google', name: 'Google / Gmail', cat: 'Productivity', bg: '#1E6BFF', fg: '#FFF', tag: 'G' },
+      { id: 'openai', name: 'OpenAI / ChatGPT', cat: 'Productivity', bg: '#09162E', fg: '#FFF', tag: 'AI' },
       { id: 'paypal', name: 'PayPal', cat: 'Fintech & Cloud', bg: '#003087', fg: '#FFF', tag: 'PP' },
       { id: 'amazon', name: 'Amazon', cat: 'Fintech & Cloud', bg: '#232F3E', fg: '#FF9900', tag: 'AZ' },
       { id: 'uber', name: 'Uber', cat: 'Fintech & Cloud', bg: '#17243A', fg: '#FFF', tag: 'UB' },
       { id: 'signal', name: 'Signal', cat: 'Messaging', bg: '#3A76F0', fg: '#FFF', tag: 'SG' },
       { id: 'discord', name: 'Discord', cat: 'Social', bg: '#5865F2', fg: '#FFF', tag: 'DC' },
-      { id: 'tiktok', name: 'TikTok', cat: 'Social', bg: '#081B38', fg: '#FFF', tag: 'TT' },
+      { id: 'tiktok', name: 'TikTok', cat: 'Social', bg: '#09162E', fg: '#FFF', tag: 'TT' },
     ];
 
     const NETWORKS = [
-      { id: 'mtn', name: 'MTN Ghana', badge: 'bg-[#FFCC00] text-[#081B38]', desc: '4G LTE Data Bundles & Instant Airtime', plans: [['Non-Expiry Data Plans', 'No Expiry'], ['Monthly Flexi Bundles', '30 Days'], ['Direct Airtime Top-Up', 'Instant']] },
+      { id: 'mtn', name: 'MTN Ghana', badge: 'bg-[#FFCC00] text-[#050811]', desc: '4G LTE Data Bundles & Instant Airtime', plans: [['Non-Expiry Data Plans', 'No Expiry'], ['Monthly Flexi Bundles', '30 Days'], ['Direct Airtime Top-Up', 'Instant']] },
       { id: 'telecel', name: 'Telecel Ghana', badge: 'bg-[#E60000] text-white', desc: 'Reliable Nationwide Data & Red Airtime', plans: [['Red Non-Expiry Data', 'No Expiry'], ['Work & Stream Bundles', '30 Days'], ['Direct Airtime Top-Up', 'Instant']] },
       { id: 'at', name: 'AT Ghana', badge: 'bg-[#0055B8] text-white', desc: 'Smart Value Data Plans & Airtime', plans: [['BigTime Data Plans', 'No Expiry'], ['Monthly Sika Bundles', '30 Days'], ['Direct Airtime Top-Up', 'Instant']] },
     ];
 
     const FAQS = [
-      ['Which services are live right now?', 'The QuickMax web interface, 20-country European catalogue, PWA installation, and official support channels are ready. Live authentication (Supabase), GH₵ deposits (Paystack), virtual number provisioning (5SIM), and Ghana Data & Airtime are awaiting backend integration.'],
-      ['Can funds in the QuickMax Wallet be withdrawn?', 'No. QuickMax wallets are strictly non-withdrawable service wallets used exclusively to pay for digital services on the platform.'],
-      ['Which European countries are supported?', 'United Kingdom, Germany, France, Netherlands, Belgium, Spain, Italy, Portugal, Poland, Sweden, Norway, Finland, Denmark, Austria, Switzerland, Ireland, Czech Republic, Greece, Romania, and Hungary.'],
-      ['When will MTN Ghana, Telecel Ghana, and AT Ghana launch?', 'All Ghana Data & Airtime services are clearly marked Coming Soon until telecom supplier and Paystack integrations are connected.'],
-      ['How can I contact QuickMax support?', 'Reach our team directly by Email at Inhra.recruitment@gmail.com or via WhatsApp at +16146989575.'],
+      ['How do I create an account and sign in?', 'QuickMax is a customer-only platform using email and password authentication via Supabase. Register with your email, then sign in to access your dashboard, wallet, and orders.'],
+      ['How are GH₵ virtual number prices calculated?', 'Your Cloudflare Worker calculates live selling prices from 5SIM supplier costs in USD converted to GH₵—adding +100 GH₵ for all WhatsApp variants and applying 3× markup to other services.'],
+      ['How do wallet deposits work?', 'Wallet deposits are funded in GH₵ via Paystack (Mobile Money or Card) through your Cloudflare Worker API and verified before crediting your non-withdrawable service wallet.'],
+      ['When will MTN Ghana, Telecel, and AT Ghana go live?', 'Data and Airtime services for MTN Ghana, Telecel Ghana, and AT Ghana are marked Coming Soon until telecom supplier integration is activated.'],
+      ['How do I contact QuickMax support?', 'Reach us directly at Inhra.recruitment@gmail.com or via WhatsApp at +16146989575.'],
     ];
 
-    const INTEGRATIONS = [
-      { name: 'Web Application & Mobile PWA', ready: true, detail: 'Responsive portal, navigation & Android/iPhone installation ready.' },
-      { name: 'European Country Catalogue', ready: true, detail: '20 European countries, service filters & support desk ready.' },
-      { name: 'Supabase Auth & Database', ready: false, detail: 'Email/password auth, profiles, orders & tickets pending connection.' },
-      { name: 'Paystack & Mobile Money', ready: false, detail: 'Live GH₵ wallet funding pending Paystack integration.' },
-      { name: '5SIM Virtual Numbers & SMS', ready: false, detail: 'Live stock, GH₵ pricing & SMS inbox pending 5SIM integration.' },
-      { name: 'Ghana Data & Airtime', ready: false, detail: 'MTN, Telecel & AT Ghana supplier integration Coming Soon.' },
-    ];
-
-    function Flag({ code, className = 'w-9 h-6 rounded shadow-sm ring-1 ring-black/10 shrink-0' }) {
+    // =========================================================================
+    // VECTOR ASSETS (FLAGS, LOGO, ICONS)
+    // =========================================================================
+    function Flag({ code, className = 'w-9 h-6 rounded shadow-sm ring-1 ring-white/15 shrink-0' }) {
       const m = {
         GB: (<><rect width="60" height="40" fill="#012169"/><path d="M0,0 L60,40 M60,0 L0,40" stroke="#FFF" strokeWidth="8"/><path d="M0,0 L60,40 M60,0 L0,40" stroke="#C8102E" strokeWidth="4"/><path d="M30,0 V40 M0,20 H60" stroke="#FFF" strokeWidth="12"/><path d="M30,0 V40 M0,20 H60" stroke="#C8102E" strokeWidth="7"/></>),
         DE: (<><rect width="60" height="13.4" fill="#000"/><rect y="13.3" width="60" height="13.4" fill="#DD0000"/><rect y="26.6" width="60" height="13.4" fill="#FFCE00"/></>),
@@ -116,23 +174,24 @@
       return <svg viewBox="0 0 60 40" className={className}>{m[code] || m.GB}</svg>;
     }
 
-    function Logo({ dark = false, compact = false }) {
+    function Logo({ compact = false }) {
       return (
         <div className="inline-flex items-center gap-2.5 select-none">
           <svg width="36" height="36" viewBox="0 0 40 40" fill="none">
-            <rect width="40" height="40" rx="10" fill="#1456D9" />
-            <rect x="1" y="1" width="38" height="38" rx="9" stroke="#C6A15B" strokeOpacity="0.6" strokeWidth="1.5" />
+            <defs>
+              <linearGradient id="qmGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#1E6BFF" /><stop offset="100%" stopColor="#09162E" />
+              </linearGradient>
+            </defs>
+            <rect width="40" height="40" rx="11" fill="url(#qmGrad)" />
+            <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="10.25" stroke="#FFFFFF" strokeOpacity="0.22" strokeWidth="1.5" />
             <path d="M20 9C13.9 9 9 13.9 9 20C9 26.1 13.9 31 20 31C22.4 31 24.6 30.2 26.4 28.9L30.5 31.5L28.9 26.4C30.2 24.6 31 22.4 31 20C31 13.9 26.1 9 20 9Z" stroke="white" strokeWidth="2.3" />
-            <path d="M21.5 14.5L16.5 21H20.5L18.5 26L23.5 19.5H19.5L21.5 14.5Z" fill="#C6A15B" />
+            <path d="M21.5 14.5L16.5 21H20.5L18.5 26L23.5 19.5H19.5L21.5 14.5Z" fill="#60A5FA" />
           </svg>
           {!compact && (
             <div className="leading-none text-left">
-              <span className={`text-lg font-extrabold tracking-tight ${dark ? 'text-white' : 'text-[#081B38]'}`}>
-                Quick<span className="text-[#C6A15B]">Max</span>
-              </span>
-              <span className={`block text-[9px] font-bold tracking-[0.2em] uppercase mt-0.5 ${dark ? 'text-blue-200' : 'text-slate-500'}`}>
-                Digital Services
-              </span>
+              <span className="text-lg font-extrabold tracking-tight text-white">Quick<span className="text-[#1E6BFF]">Max</span></span>
+              <span className="block text-[9px] font-bold tracking-[0.2em] uppercase mt-0.5 text-slate-400">Digital Services</span>
             </div>
           )}
         </div>
@@ -153,9 +212,49 @@
       return <svg viewBox="0 0 24 24" fill="currentColor" className={className}>{d[name]}</svg>;
     }
 
+    // =========================================================================
+    // PROTECTED ROUTE GATE (CUSTOMER-ONLY)
+    // =========================================================================
+    function CustomerGate({ user, authLoading, go, children }) {
+      if (authLoading) {
+        return <div className="py-24 text-center text-xs text-slate-400">Verifying customer session...</div>;
+      }
+      if (!user) {
+        return (
+          <div className="max-w-md mx-auto my-16 px-4">
+            <div className="qm-glass-card rounded-2xl p-8 text-center space-y-4">
+              <h2 className="text-xl font-extrabold text-white">Customer Sign In Required</h2>
+              <p className="text-sm text-slate-400">This page is restricted to signed-in QuickMax customers.</p>
+              <div className="flex gap-3 justify-center pt-2">
+                <button onClick={() => go('auth', 'login')} className="px-5 py-2.5 rounded-xl bg-[#1E6BFF] text-white text-sm font-bold qm-electric-shadow">Sign In</button>
+                <button onClick={() => go('auth', 'register')} className="px-5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-sm font-bold">Create Account</button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+      return children;
+    }
+
+    // =========================================================================
+    // MAIN APPLICATION
+    // =========================================================================
     function App() {
       const [page, setPage] = useState('home');
+      const [authMode, setAuthMode] = useState('login');
       const [collapsed, setCollapsed] = useState(false);
+      const [user, setUser] = useState(null);
+      const [accessToken, setAccessToken] = useState(null);
+      const [authLoading, setAuthLoading] = useState(hasSupabase);
+      const [dataLoading, setDataLoading] = useState(false);
+      const [balanceGhs, setBalanceGhs] = useState(0);
+      const [orders, setOrders] = useState([]);
+      const [txns, setTxns] = useState([]);
+      const [tickets, setTickets] = useState([]);
+      const [notifs, setNotifs] = useState([]);
+      const [quotes, setQuotes] = useState([]);
+      const [quotesLoading, setQuotesLoading] = useState(false);
+      const [quotesErr, setQuotesErr] = useState('');
       const [topSearch, setTopSearch] = useState('');
       const [search, setSearch] = useState('');
       const [region, setRegion] = useState('All');
@@ -163,49 +262,133 @@
       const [srvCat, setSrvCat] = useState('All');
       const [selCountry, setSelCountry] = useState('GB');
       const [selService, setSelService] = useState('whatsapp');
-      const [orderStep, setOrderStep] = useState(3);
       const [orderFilter, setOrderFilter] = useState('all');
+      const [busyId, setBusyId] = useState(null);
       const [depositAmt, setDepositAmt] = useState('100');
       const [channel, setChannel] = useState('Mobile Money');
+      const [payLoading, setPayLoading] = useState(false);
+      const [payErr, setPayErr] = useState('');
       const [selNet, setSelNet] = useState('mtn');
-      const [selBundle, setSelBundle] = useState('Non-Expiry Data Plans');
-      const [authMode, setAuthMode] = useState('login');
+      const [authName, setAuthName] = useState('');
       const [authEmail, setAuthEmail] = useState('');
       const [authPass, setAuthPass] = useState('');
-      const [authName, setAuthName] = useState('');
-      const [authNotice, setAuthNotice] = useState('');
-      const [openFaq, setOpenFaq] = useState(0);
+      const [authConfirm, setAuthConfirm] = useState('');
+      const [authErr, setAuthErr] = useState('');
+      const [authOk, setAuthOk] = useState('');
+      const [authBusy, setAuthBusy] = useState(false);
+      const [supCat, setSupCat] = useState('Virtual Numbers');
       const [supSubj, setSupSubj] = useState('');
       const [supMsg, setSupMsg] = useState('');
-      const [supNotice, setSupNotice] = useState('');
+      const [supErr, setSupErr] = useState('');
+      const [supBusy, setSupBusy] = useState(false);
+      const [setName, setSetName] = useState('');
+      const [setPass, setSetPass] = useState('');
+      const [openFaq, setOpenFaq] = useState(0);
       const [menuOpen, setMenuOpen] = useState(false);
       const [notifOpen, setNotifOpen] = useState(false);
-      const [notifs, setNotifs] = useState([
-        { id: '1', title: 'QuickMax Platform Integration Status', msg: 'Web portal & PWA install are ready. Supabase, Paystack & 5SIM are Coming Soon.', read: false },
-        { id: '2', title: 'Non-Withdrawable Service Wallet', msg: 'QuickMax wallets are strictly non-withdrawable and reserved for digital services.', read: true },
-      ]);
       const [toast, setToast] = useState('');
       const [installOpen, setInstallOpen] = useState(false);
       const [installTab, setInstallTab] = useState('android');
       const [deferredPrompt, setDeferredPrompt] = useState(null);
 
       const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
-      const isIos = /iPad|iPhone|iPod/.test(ua);
+      const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       const isAndroid = /Android/i.test(ua);
-      const detectedPlatform = isIos ? 'ios' : isAndroid ? 'android' : 'desktop';
+      const platform = isIos ? 'ios' : isAndroid ? 'android' : 'desktop';
+
+      const notify = (msg) => { setToast(msg); setTimeout(() => setToast(''), 4200); };
+      const go = (p, mode) => {
+        if (mode) setAuthMode(mode);
+        setPage(p);
+        setMenuOpen(false);
+        setNotifOpen(false);
+        setTopSearch('');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      const loadCustomerData = async (uid, token) => {
+        if (!supabaseClient) return;
+        setDataLoading(true);
+        try {
+          const [wRes, oRes, tRes, kRes] = await Promise.all([
+            supabaseClient.from('wallets').select('balance_ghs').eq('user_id', uid).maybeSingle(),
+            supabaseClient.from('orders').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(50),
+            supabaseClient.from('wallet_transactions').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(50),
+            supabaseClient.from('support_tickets').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(20),
+          ]);
+          if (wRes.data && typeof wRes.data.balance_ghs === 'number') setBalanceGhs(wRes.data.balance_ghs);
+          if (Array.isArray(oRes.data)) setOrders(oRes.data);
+          if (Array.isArray(tRes.data)) setTxns(tRes.data);
+          if (Array.isArray(kRes.data)) setTickets(kRes.data);
+
+          const ref = new URLSearchParams(window.location.search).get('reference');
+          if (ref && token && hasWorker) {
+            const ver = await workerFetch(`/api/payments/paystack/verify?reference=${encodeURIComponent(ref)}`, token);
+            if (typeof ver.balanceGhs === 'number') setBalanceGhs(ver.balanceGhs);
+            if (ver.transaction) setTxns((p) => [ver.transaction, ...p]);
+            notify(`Deposit verified (${ref}).`);
+            window.history.replaceState({}, '', window.location.pathname);
+          }
+        } catch (e) {
+          notify(e.message || 'Unable to sync customer data.');
+        } finally {
+          setDataLoading(false);
+        }
+      };
 
       useEffect(() => {
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
         if (isIos) setInstallTab('ios');
-        const onBeforeInstall = (e) => {
-          e.preventDefault();
-          setDeferredPrompt(e);
+        const onBip = (e) => { e.preventDefault(); setDeferredPrompt(e); };
+        window.addEventListener('beforeinstallprompt', onBip);
+
+        if (!supabaseClient) { setAuthLoading(false); return () => window.removeEventListener('beforeinstallprompt', onBip); }
+
+        supabaseClient.auth.getSession().then(({ data }) => {
+          const s = data.session;
+          if (s?.user) {
+            const name = s.user.user_metadata?.full_name || s.user.email;
+            setUser({ id: s.user.id, email: s.user.email, fullName: name });
+            setSetName(name);
+            setAccessToken(s.access_token);
+            loadCustomerData(s.user.id, s.access_token);
+          }
+          setAuthLoading(false);
+        });
+
+        const { data: sub } = supabaseClient.auth.onAuthStateChange((_ev, s) => {
+          if (s?.user) {
+            const name = s.user.user_metadata?.full_name || s.user.email;
+            setUser({ id: s.user.id, email: s.user.email, fullName: name });
+            setSetName(name);
+            setAccessToken(s.access_token);
+            loadCustomerData(s.user.id, s.access_token);
+          } else {
+            setUser(null); setAccessToken(null); setBalanceGhs(0); setOrders([]); setTxns([]); setTickets([]);
+          }
+        });
+
+        return () => {
+          window.removeEventListener('beforeinstallprompt', onBip);
+          sub.subscription.unsubscribe();
         };
-        window.addEventListener('beforeinstallprompt', onBeforeInstall);
-        return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       }, []);
 
-      const notify = (msg) => { setToast(msg); setTimeout(() => setToast(''), 4000); };
-      const go = (p) => { setPage(p); setMenuOpen(false); setNotifOpen(false); setTopSearch(''); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+      useEffect(() => {
+        if (page !== 'marketplace' && page !== 'order') return;
+        if (!hasWorker) {
+          setQuotes([]);
+          setQuotesErr('Live 5SIM quotes require Cloudflare Worker configuration (WORKER_API_URL).');
+          return;
+        }
+        let stop = false;
+        setQuotesLoading(true); setQuotesErr('');
+        workerFetch(`/api/5sim/prices?country=${encodeURIComponent(selCountry)}`, accessToken)
+          .then((r) => { if (!stop) setQuotes(r.quotes || []); })
+          .catch((e) => { if (!stop) setQuotesErr(e.message || 'Unable to load supplier quotes.'); })
+          .finally(() => { if (!stop) setQuotesLoading(false); });
+        return () => { stop = true; };
+      }, [page, selCountry, accessToken]);
 
       const triggerInstall = async () => {
         if (deferredPrompt) {
@@ -218,151 +401,146 @@
         }
       };
 
-      const filteredCountries = useMemo(() => COUNTRIES.filter((c) => {
-        const q = c.name.toLowerCase().includes(search.toLowerCase()) || c.dial.includes(search);
-        const r = region === 'All' || c.region === region;
-        return q && r;
-      }), [search, region]);
-
-      const filteredServices = useMemo(() => SERVICES.filter((s) => {
-        const q = s.name.toLowerCase().includes(srvSearch.toLowerCase());
-        const c = srvCat === 'All' || s.cat === srvCat;
-        return q && c;
-      }), [srvSearch, srvCat]);
+      const handleAuthSubmit = async (e) => {
+        e.preventDefault();
+        setAuthErr(''); setAuthOk('');
+        if (!supabaseClient) { setAuthErr('Service Unavailable: Configure SUPABASE_URL and SUPABASE_ANON_KEY.'); return; }
+        setAuthBusy(true);
+        try {
+          if (authMode === 'login') {
+            const { error } = await supabaseClient.auth.signInWithPassword({ email: authEmail.trim(), password: authPass });
+            if (error) throw error;
+            notify('Signed in successfully.');
+            go('dashboard');
+          } else if (authMode === 'register') {
+            if (authPass.length < 8 || authPass !== authConfirm) throw new Error('Passwords must match and be 8+ characters.');
+            const { error } = await supabaseClient.auth.signUp({ email: authEmail.trim(), password: authPass, options: { data: { full_name: authName.trim(), role: 'customer' } } });
+            if (error) throw error;
+            setAuthOk('Account created. Check your email inbox if confirmation is enabled.');
+          } else if (authMode === 'forgot') {
+            const { error } = await supabaseClient.auth.resetPasswordForEmail(authEmail.trim(), { redirectTo: window.location.origin });
+            if (error) throw error;
+            setAuthOk('Password reset email sent.');
+          } else if (authMode === 'reset') {
+            if (authPass.length < 8 || authPass !== authConfirm) throw new Error('Passwords must match and be 8+ characters.');
+            const { error } = await supabaseClient.auth.updateUser({ password: authPass });
+            if (error) throw error;
+            notify('Password updated.');
+            go('dashboard');
+          }
+        } catch (err) {
+          setAuthErr(err.message || 'Authentication failed.');
+        } finally {
+          setAuthBusy(false);
+        }
+      };
 
       const navItems = [
         { key: 'dashboard', label: 'Dashboard', icon: 'dash' },
         { key: 'marketplace', label: 'Virtual Numbers', icon: 'globe' },
         { key: 'orders', label: 'My Orders', icon: 'orders' },
-        { key: 'wallet', label: 'Customer Wallet', icon: 'wallet' },
+        { key: 'wallet', label: 'Wallet', icon: 'wallet' },
         { key: 'data-airtime', label: 'Data & Airtime', badge: 'SOON', icon: 'phone' },
-        { key: 'support', label: 'Support Centre', icon: 'support' },
-        { key: 'settings', label: 'Profile & Settings', icon: 'settings' },
+        { key: 'support', label: 'Support', icon: 'support' },
+        { key: 'settings', label: 'Settings', icon: 'settings' },
       ];
 
+      const filteredCountries = useMemo(() => COUNTRIES.filter((c) => (c.name.toLowerCase().includes(search.toLowerCase()) || c.dial.includes(search)) && (region === 'All' || c.region === region)), [search, region]);
+      const filteredServices = useMemo(() => SERVICES.filter((s) => s.name.toLowerCase().includes(srvSearch.toLowerCase()) && (srvCat === 'All' || s.cat === srvCat)), [srvSearch, srvCat]);
       const quickResults = useMemo(() => {
         const q = topSearch.trim().toLowerCase();
         if (!q) return [];
-        const cRes = COUNTRIES.filter((c) => c.name.toLowerCase().includes(q) || c.dial.includes(q)).slice(0, 4).map((c) => ({
-          k: c.code, label: `${c.name} (${c.dial})`, sub: 'Country', run: () => { setSelCountry(c.code); setOrderStep(3); go('order'); }
-        }));
-        const nRes = navItems.filter((n) => n.label.toLowerCase().includes(q)).map((n) => ({
-          k: n.key, label: n.label, sub: 'Page', run: () => go(n.key)
-        }));
-        return [...cRes, ...nRes].slice(0, 6);
+        return [
+          ...COUNTRIES.filter((c) => c.name.toLowerCase().includes(q) || c.dial.includes(q)).slice(0, 4).map((c) => ({ k: c.code, label: `${c.name} (${c.dial})`, sub: 'Country', run: () => { setSelCountry(c.code); go('marketplace'); } })),
+          ...navItems.filter((n) => n.label.toLowerCase().includes(q)).map((n) => ({ k: n.key, label: n.label, sub: 'Page', run: () => go(n.key) })),
+        ].slice(0, 6);
       }, [topSearch]);
 
       const currentCountry = COUNTRIES.find((c) => c.code === selCountry) || COUNTRIES[0];
       const currentService = SERVICES.find((s) => s.id === selService) || SERVICES[0];
+      const activeQuote = quotes.find((q) => q.serviceId === selService);
       const activeNet = NETWORKS.find((n) => n.id === selNet) || NETWORKS[0];
       const isPublicOrAuth = page === 'home' || page === 'auth';
       const unreadNotifs = notifs.filter((n) => !n.read).length;
 
       return (
-        <div className="min-h-screen flex flex-col bg-[#F5F6F8] text-[#17243A] pb-20 lg:pb-0">
+        <div className="min-h-screen flex flex-col bg-[#050811] text-white pb-20 lg:pb-0">
           {!isPublicOrAuth ? (
             <div className="flex-1 flex min-w-0">
-              {/* Desktop Sidebar (#081B38) */}
-              <aside className={`hidden lg:flex flex-col justify-between bg-[#081B38] text-white border-r border-[#102C55] shrink-0 sticky top-0 h-screen z-30 transition-all duration-200 ${collapsed ? 'w-[84px]' : 'w-[264px]'}`}>
+              {/* Midnight Navy Sidebar */}
+              <aside className={`hidden lg:flex flex-col justify-between bg-[#071022] border-r border-white/10 shrink-0 sticky top-0 h-screen z-30 transition-all duration-200 ${collapsed ? 'w-[84px]' : 'w-[264px]'}`}>
                 <div className="p-4 flex flex-col gap-5 overflow-y-auto">
                   <div className={`flex items-center ${collapsed ? 'flex-col gap-3' : 'justify-between'}`}>
-                    <button onClick={() => go('home')}><Logo dark compact={collapsed} /></button>
-                    <button onClick={() => setCollapsed(!collapsed)} className="p-1.5 rounded-lg bg-[#102C55] hover:bg-[#16396E] text-blue-200 border border-white/10 text-xs font-bold">
-                      {collapsed ? '»' : '«'}
-                    </button>
+                    <button onClick={() => go('home')}><Logo compact={collapsed} /></button>
+                    <button onClick={() => setCollapsed(!collapsed)} className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 text-xs">{collapsed ? '»' : '«'}</button>
                   </div>
-
                   <nav className="space-y-1">
-                    {navItems.map((item) => {
-                      const active = page === item.key || (page === 'order' && item.key === 'marketplace');
-                      return (
-                        <button key={item.key} onClick={() => go(item.key)} title={collapsed ? item.label : undefined} className={`w-full flex items-center ${collapsed ? 'justify-center px-2' : 'justify-between px-3.5'} py-2.5 rounded-xl text-[13px] font-semibold transition ${active ? 'bg-[#1456D9] text-white' : 'text-blue-100/80 hover:bg-[#102C55] hover:text-white'}`}>
-                          <span className="flex items-center gap-3 min-w-0">
-                            <Icon name={item.icon} className="w-4 h-4 shrink-0" />
-                            {!collapsed && <span className="truncate">{item.label}</span>}
-                          </span>
-                          {!collapsed && item.badge && <span className="px-1.5 py-0.5 rounded bg-[#C6A15B] text-[#081B38] text-[9px] font-extrabold">{item.badge}</span>}
-                        </button>
-                      );
-                    })}
+                    {navItems.map((item) => (
+                      <button key={item.key} onClick={() => go(item.key)} title={collapsed ? item.label : undefined} className={`w-full flex items-center ${collapsed ? 'justify-center px-2' : 'justify-between px-3.5'} py-2.5 rounded-xl text-[13px] font-semibold transition ${(page === item.key || (page === 'order' && item.key === 'marketplace')) ? 'bg-[#1E6BFF] text-white qm-electric-shadow' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}>
+                        <span className="flex items-center gap-3 min-w-0"><Icon name={item.icon} className="w-4 h-4 shrink-0" />{!collapsed && <span className="truncate">{item.label}</span>}</span>
+                        {!collapsed && item.badge && <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-extrabold">{item.badge}</span>}
+                      </button>
+                    ))}
                   </nav>
-
-                  {!collapsed && (
-                    <div className="p-4 rounded-2xl bg-[#102C55] border border-white/10 space-y-2.5">
-                      <div className="text-xs font-extrabold text-[#C6A15B] uppercase tracking-wider">Integration Roadmap</div>
-                      <p className="text-[11px] text-blue-100/75 leading-relaxed">Supabase auth, Paystack payments &amp; 5SIM stock are prepared for activation.</p>
-                      <button onClick={triggerInstall} className="w-full py-2 rounded-xl bg-[#C6A15B] hover:bg-[#b7924f] text-[#081B38] text-xs font-extrabold">Install QuickMax App</button>
-                    </div>
-                  )}
+                  {!collapsed && <button onClick={triggerInstall} className="w-full py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-[#60A5FA]">Install QuickMax App</button>}
                 </div>
-
                 <div className="p-4 border-t border-white/10 space-y-2.5">
                   {!collapsed && (
-                    <div className="space-y-1 text-[11px] text-blue-100/80 pb-2 border-b border-white/10">
+                    <div className="space-y-1 text-[11px] text-slate-400 pb-2 border-b border-white/10">
                       <a href="mailto:Inhra.recruitment@gmail.com" className="block truncate hover:text-white">Inhra.recruitment@gmail.com</a>
                       <a href="https://wa.me/16146989575" target="_blank" rel="noreferrer" className="block hover:text-white">WhatsApp: +16146989575</a>
                     </div>
                   )}
-                  <button onClick={() => go('auth')} className="w-full py-2 rounded-xl bg-[#1456D9] hover:bg-[#1045B5] text-white text-xs font-bold">
-                    {collapsed ? 'In' : 'Sign In / Register'}
-                  </button>
+                  {user ? (
+                    <button onClick={async () => { if (supabaseClient) await supabaseClient.auth.signOut(); go('home'); }} className="w-full py-2 rounded-lg text-xs font-semibold text-rose-300 hover:bg-white/5">
+                      {collapsed ? 'Out' : 'Sign Out'}
+                    </button>
+                  ) : (
+                    <button onClick={() => go('auth', 'login')} className="w-full py-2.5 rounded-xl bg-[#1E6BFF] text-white text-xs font-bold">{collapsed ? 'In' : 'Sign In'}</button>
+                  )}
                 </div>
               </aside>
 
-              {/* Workspace Right */}
+              {/* Main Workspace */}
               <div className="flex-1 flex flex-col min-w-0">
-                <header className="sticky top-0 z-30 bg-white border-b border-[#E2E6EE]">
+                <header className="sticky top-0 z-30 qm-glass border-b border-white/10">
                   <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3 flex-1 min-w-0">
                       <button onClick={() => go('home')} className="lg:hidden"><Logo compact /></button>
                       <div className="relative flex-1 max-w-md hidden sm:block">
-                        <input value={topSearch} onChange={(e) => setTopSearch(e.target.value)} placeholder="Search countries, services, or pages..." className="w-full px-4 py-2 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] focus:border-[#1456D9] focus:bg-white text-sm outline-none" />
+                        <input value={topSearch} onChange={(e) => setTopSearch(e.target.value)} placeholder="Search countries or pages..." className="w-full px-4 py-2 rounded-xl bg-[#050811] border border-white/10 focus:border-[#1E6BFF] text-sm text-white outline-none" />
                         {quickResults.length > 0 && (
-                          <div className="absolute left-0 right-0 mt-1.5 bg-white rounded-xl border border-[#E2E6EE] shadow p-1.5 z-50">
+                          <div className="absolute left-0 right-0 mt-1.5 qm-glass-card rounded-xl p-1.5 z-50">
                             {quickResults.map((r) => (
-                              <button key={r.k} onClick={r.run} className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#F4F7FB] flex justify-between text-xs">
-                                <span className="font-bold">{r.label}</span>
-                                <span className="text-slate-400">{r.sub}</span>
-                              </button>
+                              <button key={r.k} onClick={r.run} className="w-full text-left px-3 py-2 rounded-lg hover:bg-white/10 flex justify-between text-xs"><span className="font-bold">{r.label}</span><span className="text-slate-400">{r.sub}</span></button>
                             ))}
                           </div>
                         )}
                       </div>
                     </div>
-
                     <div className="flex items-center gap-2.5">
-                      <button onClick={() => setInstallOpen(true)} className="hidden md:inline-flex px-3 py-2 rounded-xl bg-[#F4F7FB] border border-[#E2E6EE] text-xs font-bold text-[#1456D9]">Install App</button>
-                      <button onClick={() => go('wallet')} className="px-3 py-1.5 rounded-xl bg-[#F4F7FB] border border-[#E2E6EE] text-xs font-extrabold text-[#081B38]">
-                        <span className="text-[#1456D9] mr-1">GH₵</span>0.00
-                      </button>
+                      <button onClick={() => setInstallOpen(true)} className="hidden md:inline-flex px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-[#60A5FA]">Install App</button>
+                      {user && <button onClick={() => go('wallet')} className="px-3 py-1.5 rounded-xl bg-[#050811] border border-white/10 text-xs font-extrabold"><span className="text-[#60A5FA] mr-1">GH₵</span>{balanceGhs.toFixed(2)}</button>}
                       <div className="relative">
-                        <button onClick={() => setNotifOpen(!notifOpen)} className="relative p-2.5 rounded-xl bg-white border border-[#E2E6EE]">
+                        <button onClick={() => setNotifOpen(!notifOpen)} className="relative p-2.5 rounded-xl bg-white/5 border border-white/10">
                           <Icon name="bell" className="w-4 h-4" />
-                          {unreadNotifs > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#1456D9] text-white text-[10px] font-bold flex items-center justify-center">{unreadNotifs}</span>}
+                          {unreadNotifs > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#1E6BFF] text-[10px] font-bold flex items-center justify-center">{unreadNotifs}</span>}
                         </button>
                         {notifOpen && (
-                          <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl border border-[#E2E6EE] shadow p-3.5 z-50 space-y-2">
-                            <div className="flex justify-between items-center text-xs font-bold">
-                              <span>Notifications</span>
-                              <button onClick={() => setNotifs((p) => p.map((n) => ({ ...n, read: true })))} className="text-[#1456D9]">Mark read</button>
-                            </div>
-                            {notifs.map((n) => (
-                              <button key={n.id} onClick={() => setNotifs((p) => p.map((x) => x.id === n.id ? { ...x, read: true } : x))} className={`w-full text-left p-2.5 rounded-xl text-xs border ${n.read ? 'bg-[#F5F6F8] border-[#E2E6EE]' : 'bg-[#F4F7FB] border-[#1456D9]/40'}`}>
-                                <div className="font-bold text-[#081B38]">{n.title}</div>
-                                <div className="text-slate-600 mt-0.5">{n.msg}</div>
-                              </button>
-                            ))}
+                          <div className="absolute right-0 mt-2 w-72 qm-glass-card rounded-2xl p-3.5 z-50 space-y-2">
+                            <div className="flex justify-between text-xs font-bold"><span>Notifications</span><button onClick={() => setNotifs((p) => p.map((n) => ({ ...n, read: true })))} className="text-[#60A5FA]">Mark read</button></div>
+                            {notifs.length === 0 ? <p className="text-xs text-slate-400">No notifications yet.</p> : notifs.map((n) => <div key={n.id} className="p-2 rounded-lg bg-white/5 text-xs">{n.title}</div>)}
                           </div>
                         )}
                       </div>
-                      <button onClick={() => go('auth')} className="hidden sm:inline-flex px-3.5 py-2 rounded-xl bg-[#081B38] text-white text-xs font-bold">Sign In</button>
-                      <button onClick={() => setMenuOpen(!menuOpen)} className="lg:hidden px-3 py-2 rounded-xl border border-[#E2E6EE] bg-white text-xs font-bold">Menu</button>
+                      {user ? <button onClick={() => go('settings')} className="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold truncate max-w-[120px]">{user.fullName}</button> : <button onClick={() => go('auth', 'login')} className="hidden sm:inline-flex px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Sign In</button>}
+                      <button onClick={() => setMenuOpen(!menuOpen)} className="lg:hidden px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Menu</button>
                     </div>
                   </div>
                   {menuOpen && (
-                    <div className="lg:hidden bg-[#081B38] text-white p-3 grid grid-cols-2 gap-2">
-                      {[['home', 'Public Home'], ...navItems.map((n) => [n.key, n.label]), ['auth', 'Sign In']].map(([k, l]) => (
-                        <button key={k} onClick={() => go(k)} className={`p-2.5 rounded-xl text-xs font-bold text-left ${page === k ? 'bg-[#1456D9] text-white' : 'bg-[#102C55] text-blue-100'}`}>{l}</button>
+                    <div className="lg:hidden bg-[#071022] border-t border-white/10 p-3 grid grid-cols-2 gap-2">
+                      {[['home', 'Home'], ...navItems.map((n) => [n.key, n.label])].map(([k, l]) => (
+                        <button key={k} onClick={() => go(k)} className={`p-2.5 rounded-xl text-xs font-bold text-left ${page === k ? 'bg-[#1E6BFF]' : 'bg-white/5 text-slate-300'}`}>{l}</button>
                       ))}
                     </div>
                   )}
@@ -370,504 +548,316 @@
 
                 <main className="flex-1">
                   {page === 'dashboard' && (
-                    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                        <div className="lg:col-span-8 rounded-2xl bg-[#F4F7FB] border border-[#E2E6EE] p-6 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-6">
-                          <div className="space-y-3 text-center sm:text-left">
-                            <span className="inline-block px-3 py-1 rounded-full bg-white border border-[#E2E6EE] text-[11px] font-bold text-[#081B38]">
-                              Guest Preview &bull; Sign In Required for Account Sync
-                            </span>
-                            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#081B38]">Welcome to QuickMax</h1>
-                            <p className="text-sm text-slate-600 max-w-md">Manage your European virtual numbers, Ghana cedi (GH₵) service wallet, and order activity once live services are activated.</p>
-                            <div className="flex flex-wrap gap-2.5 justify-center sm:justify-start">
-                              <button onClick={() => go('marketplace')} className="px-5 py-2.5 rounded-xl bg-[#1456D9] text-white text-xs sm:text-sm font-bold qm-royal-shadow">Explore Virtual Numbers &rarr;</button>
-                              <button onClick={() => go('auth')} className="px-4 py-2.5 rounded-xl bg-white border border-[#E2E6EE] text-xs font-bold text-[#081B38]">Sign In</button>
-                            </div>
+                    <CustomerGate user={user} authLoading={authLoading} go={go}>
+                      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+                        <div className="qm-glass-card rounded-2xl p-6 flex flex-wrap justify-between items-center gap-4">
+                          <div><span className="text-xs font-bold uppercase text-[#60A5FA]">Customer Dashboard</span><h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Welcome back, {user?.fullName.split(' ')[0]}</h1><p className="text-xs text-slate-400">{user?.email}</p></div>
+                          <div className="flex gap-2.5">
+                            <button onClick={() => user && loadCustomerData(user.id, accessToken)} className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">{dataLoading ? 'Syncing...' : 'Sync'}</button>
+                            <button onClick={() => go('marketplace')} className="px-5 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold qm-electric-shadow">Order Virtual Number &rarr;</button>
                           </div>
-                          <svg viewBox="0 0 220 165" className="w-40 h-auto shrink-0" fill="none">
-                            <circle cx="122" cy="84" r="64" fill="#E3ECF9" />
-                            <rect x="66" y="34" width="112" height="100" rx="16" fill="#FFFFFF" stroke="#D5DCE6" strokeWidth="1.5" />
-                            <rect x="82" y="52" width="80" height="12" rx="6" fill="#081B38" />
-                            <rect x="82" y="74" width="54" height="8" rx="4" fill="#1456D9" />
-                            <rect x="82" y="90" width="66" height="8" rx="4" fill="#CBD5E1" />
-                            <rect x="82" y="108" width="44" height="12" rx="6" fill="#C6A15B" />
-                          </svg>
                         </div>
 
-                        <div className="lg:col-span-4 qm-card rounded-2xl p-6 flex flex-col justify-between">
-                          <div>
-                            <div className="flex items-center justify-between"><h2 className="text-base font-extrabold text-[#081B38]">Install QuickMax App</h2><span className="px-2 py-0.5 rounded bg-[#F4F7FB] border border-[#E2E6EE] text-[10px] font-bold text-[#1456D9] uppercase">{detectedPlatform}</span></div>
-                            <p className="text-xs text-slate-500 mt-1">Add QuickMax to your home screen directly from your browser.</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-5">
+                          <div className="lg:col-span-4 rounded-2xl bg-[#1E6BFF] p-5 qm-electric-shadow flex flex-col justify-between">
+                            <div className="flex justify-between text-xs text-blue-100 font-semibold"><span>Wallet Balance</span><span>NON-WITHDRAWABLE</span></div>
+                            <div className="text-3xl font-extrabold my-3">GH₵ {balanceGhs.toFixed(2)}</div>
+                            <button onClick={() => go('wallet')} className="px-4 py-2 rounded-xl bg-white text-[#050811] text-xs font-extrabold w-fit">+ Fund via Paystack</button>
                           </div>
-                          <div className="grid grid-cols-2 gap-3 my-4">
-                            <button onClick={triggerInstall} className="p-3 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] text-center space-y-1.5">
-                              <div className="text-xs font-bold text-[#081B38]">Android</div>
-                              <div className="px-2.5 py-1 rounded-lg bg-[#1456D9] text-white text-[11px] font-bold">Install App</div>
-                            </button>
-                            <button onClick={() => { setInstallTab('ios'); setInstallOpen(true); }} className="p-3 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] text-center space-y-1.5">
-                              <div className="text-xs font-bold text-[#081B38]">iPhone</div>
-                              <div className="px-2.5 py-1 rounded-lg bg-white border border-[#E2E6EE] text-[#081B38] text-[11px] font-bold">Safari Steps</div>
-                            </button>
-                          </div>
-                          <p className="text-[11px] text-slate-400">Web app shortcut &bull; Not an App Store or Play Store app.</p>
+                          <div className="lg:col-span-3 qm-glass-card rounded-2xl p-5"><span className="text-xs text-slate-400 font-bold">Total Orders</span><div className="text-3xl font-extrabold mt-3">{orders.length}</div></div>
+                          <div className="lg:col-span-3 qm-glass-card rounded-2xl p-5"><span className="text-xs text-slate-400 font-bold">Completed</span><div className="text-3xl font-extrabold mt-3">{orders.filter((o) => o.status === 'completed').length}</div></div>
+                          <button onClick={() => go('orders')} className="text-left lg:col-span-2 qm-glass-card rounded-2xl p-5"><span className="text-xs text-slate-400 font-bold">In Progress</span><div className="text-3xl font-extrabold mt-3">{orders.filter((o) => o.status === 'pending' || o.status === 'processing').length}</div></button>
                         </div>
-                      </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-5">
-                        <div className="lg:col-span-4 rounded-2xl bg-[#1456D9] text-white p-5 qm-royal-shadow flex flex-col justify-between">
-                          <div className="flex justify-between items-center"><span className="text-xs text-blue-100 font-semibold">Available Balance</span><span className="px-2 py-0.5 rounded bg-[#081B38]/40 text-[#F0D8A3] text-[10px] font-bold">NON-WITHDRAWABLE</span></div>
-                          <div className="text-3xl font-extrabold my-3">GH₵ 0.00</div>
-                          <div className="flex justify-between items-center pt-2 border-t border-white/15">
-                            <button onClick={() => go('wallet')} className="px-3.5 py-2 rounded-xl bg-white text-[#081B38] text-xs font-extrabold">+ Wallet &amp; Deposits</button>
-                            <span className="text-[11px] text-blue-100">Paystack Pending</span>
-                          </div>
-                        </div>
-                        <div className="lg:col-span-3 qm-card rounded-2xl p-5 flex flex-col justify-between"><span className="text-xs font-bold text-slate-500">Total Orders</span><div className="text-3xl font-extrabold text-[#081B38] my-2">0</div><span className="text-xs text-slate-500">Awaiting Supabase &amp; 5SIM</span></div>
-                        <div className="lg:col-span-3 qm-card rounded-2xl p-5 flex flex-col justify-between"><span className="text-xs font-bold text-slate-500">Completed Orders</span><div className="text-3xl font-extrabold text-[#081B38] my-2">0</div><span className="text-xs text-slate-500">No live orders yet</span></div>
-                        <button onClick={() => go('orders')} className="text-left lg:col-span-2 qm-card rounded-2xl p-5 flex flex-col justify-between"><span className="text-xs font-bold text-slate-500">In Progress</span><div className="text-3xl font-extrabold text-[#081B38] my-2">0</div><span className="text-xs text-[#1456D9] font-bold">View orders &rarr;</span></button>
-                      </div>
-
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                        <div className="lg:col-span-6 qm-card rounded-2xl p-5">
-                          <div className="flex justify-between mb-4"><h2 className="font-extrabold text-[#081B38]">Recent Orders</h2><button onClick={() => go('orders')} className="text-xs font-bold text-[#1456D9]">View all</button></div>
-                          <div className="py-6 text-center text-xs text-slate-500">Real virtual number orders will appear here once 5SIM, Paystack, and Supabase are connected.</div>
-                        </div>
-                        <div className="lg:col-span-6 qm-card rounded-2xl p-5">
-                          <div className="flex justify-between mb-4"><h2 className="font-extrabold text-[#081B38]">Recent Transactions</h2><button onClick={() => go('wallet')} className="text-xs font-bold text-[#1456D9]">View all</button></div>
-                          <div className="py-6 text-center text-xs text-slate-500">Paystack deposits and service debits will appear here once payment processing is activated.</div>
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                          <div className="qm-glass-card rounded-2xl p-5"><div className="flex justify-between mb-3"><h2 className="font-extrabold">Recent Orders</h2><button onClick={() => go('orders')} className="text-xs text-[#60A5FA] font-bold">View all</button></div>{orders.length === 0 ? <p className="text-xs text-slate-400 py-6 text-center">No orders found yet.</p> : orders.slice(0, 4).map((o) => <div key={o.id} className="py-2.5 border-b border-white/10 flex justify-between text-xs"><span>{o.country_name} &bull; {o.service_name}</span><strong>GH₵ {Number(o.amount_ghs || 0).toFixed(2)}</strong></div>)}</div>
+                          <div className="qm-glass-card rounded-2xl p-5"><div className="flex justify-between mb-3"><h2 className="font-extrabold">Recent Transactions</h2><button onClick={() => go('wallet')} className="text-xs text-[#60A5FA] font-bold">View all</button></div>{txns.length === 0 ? <p className="text-xs text-slate-400 py-6 text-center">No wallet transactions yet.</p> : txns.slice(0, 4).map((t) => <div key={t.id} className="py-2.5 border-b border-white/10 flex justify-between text-xs"><span>{t.title}</span><strong>GH₵ {Number(t.amount_ghs || 0).toFixed(2)}</strong></div>)}</div>
                         </div>
                       </div>
-
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                        <div className="lg:col-span-4 qm-card rounded-2xl p-5">
-                          <h2 className="font-extrabold text-[#081B38] mb-3">Quick Access</h2>
-                          <div className="grid grid-cols-2 gap-2.5 text-xs font-bold">
-                            <button onClick={() => go('marketplace')} className="p-3.5 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] text-left">Virtual Numbers</button>
-                            <button onClick={() => go('wallet')} className="p-3.5 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] text-left">Wallet</button>
-                            <button onClick={() => go('data-airtime')} className="p-3.5 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] text-left">Data &amp; Airtime <span className="text-[#C6A15B]">SOON</span></button>
-                            <button onClick={() => go('support')} className="p-3.5 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] text-left">Support Desk</button>
-                          </div>
-                        </div>
-                        <div className="lg:col-span-4 qm-card rounded-2xl p-5 space-y-2">
-                          <h2 className="font-extrabold text-[#081B38]">Notifications ({unreadNotifs})</h2>
-                          {notifs.map((n) => (
-                            <div key={n.id} className="p-2.5 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] text-xs">
-                              <div className="font-bold text-[#081B38]">{n.title}</div>
-                              <div className="text-slate-600 mt-0.5">{n.msg}</div>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="lg:col-span-4 space-y-3">
-                          <div className="qm-card rounded-2xl p-5 space-y-2">
-                            <h2 className="font-extrabold text-[#081B38]">Platform Readiness</h2>
-                            {INTEGRATIONS.slice(0, 4).map((i) => (
-                              <div key={i.name} className="flex justify-between text-xs">
-                                <span className="truncate pr-2">{i.name}</span>
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${i.ready ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{i.ready ? 'Ready' : 'Pending'}</span>
-                              </div>
-                            ))}
-                          </div>
-                          <div className="rounded-2xl bg-[#081B38] text-white p-4 flex justify-between items-center">
-                            <div><div className="text-[10px] font-extrabold text-[#C6A15B] uppercase">Your Security, Our Priority</div><div className="text-xs text-blue-100">Email Auth Only &bull; Non-Withdrawable</div></div>
-                            <button onClick={() => go('settings')} className="px-3 py-1.5 rounded-lg bg-[#C6A15B] text-[#081B38] text-xs font-extrabold">Settings</button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                    </CustomerGate>
                   )}
 
                   {page === 'marketplace' && (
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-                      <div className="rounded-2xl bg-[#081B38] text-white p-6 sm:p-8 flex flex-col md:flex-row justify-between gap-6">
+                      <div className="qm-navy-gradient rounded-2xl p-6 sm:p-8 border border-white/10 flex flex-col md:flex-row justify-between gap-6">
                         <div>
-                          <span className="text-xs font-bold text-[#C6A15B] uppercase">20 European Countries &bull; Pending 5SIM Integration</span>
-                          <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">European Virtual Numbers Marketplace</h1>
-                          <p className="text-xs sm:text-sm text-blue-100/80 mt-1">Live stock availability and GH₵ pricing will appear once 5SIM is connected.</p>
+                          <span className="text-xs font-bold text-[#60A5FA] uppercase">20 European Countries &bull; 5SIM Worker API</span>
+                          <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Virtual Numbers Marketplace</h1>
+                          <p className="text-sm text-slate-300 mt-1">Select a country and service to inspect live availability and GH₵ pricing.</p>
                         </div>
-                        <div className="bg-[#102C55] border border-white/10 rounded-2xl p-4 min-w-[250px]">
-                          <div className="text-xs text-[#C6A15B] font-bold">SELECTED ROUTE</div>
-                          <div className="font-bold mt-1">{currentCountry.name} &bull; {currentService.name}</div>
-                          <div className="flex items-center justify-between mt-3">
-                            <span className="text-xs text-amber-200 font-semibold">Pricing Pending 5SIM</span>
-                            <button onClick={() => { setOrderStep(3); go('order'); }} className="px-4 py-2 rounded-xl bg-[#C6A15B] text-[#081B38] text-xs font-extrabold">Review</button>
-                          </div>
+                        <div className="qm-glass-card rounded-2xl p-4 min-w-[250px] flex flex-col justify-between">
+                          <div className="flex items-center gap-3"><Flag code={currentCountry.code} /><div><div className="font-bold text-sm">{currentCountry.name}</div><div className="text-xs text-slate-400">{currentService.name}</div></div></div>
+                          <div className="mt-3 pt-3 border-t border-white/10 flex justify-between items-center"><span className="text-sm font-extrabold">{activeQuote ? `GH₵ ${Number(activeQuote.priceGhs).toFixed(2)}` : 'Quote Unavailable'}</span><button onClick={() => go('order')} className="px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Continue &rarr;</button></div>
                         </div>
                       </div>
 
+                      {quotesErr && <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">{quotesErr}</div>}
+
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                        <div className="lg:col-span-7 qm-card rounded-2xl p-5 space-y-4">
-                          <div className="flex flex-wrap gap-2 justify-between items-center">
-                            <h2 className="font-extrabold text-[#081B38]">1. Countries ({filteredCountries.length})</h2>
-                            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search country..." className="px-3 py-2 rounded-xl border border-[#E2E6EE] text-sm outline-none" />
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {['All', 'Western Europe', 'Northern Europe', 'Central Europe', 'Southern Europe'].map((r) => (
-                              <button key={r} onClick={() => setRegion(r)} className={`px-3 py-1 rounded-lg text-xs font-bold ${region === r ? 'bg-[#081B38] text-white' : 'bg-[#F5F6F8] text-slate-600'}`}>{r}</button>
-                            ))}
-                          </div>
+                        <div className="lg:col-span-7 qm-glass-card rounded-2xl p-5 space-y-4">
+                          <div className="flex flex-wrap justify-between gap-2 items-center"><h2 className="font-extrabold">1. Select Country ({filteredCountries.length})</h2><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search country..." className="px-3 py-2 rounded-xl bg-[#050811] border border-white/10 text-sm outline-none" /></div>
+                          <div className="flex flex-wrap gap-1.5">{['All', 'Western Europe', 'Northern Europe', 'Central Europe', 'Southern Europe'].map((r) => <button key={r} onClick={() => setRegion(r)} className={`px-3 py-1 rounded-lg text-xs font-bold ${region === r ? 'bg-[#1E6BFF]' : 'bg-white/5 text-slate-300'}`}>{r}</button>)}</div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[420px] overflow-y-auto">
-                            {filteredCountries.map((c) => (
-                              <button key={c.code} onClick={() => setSelCountry(c.code)} className={`p-3 rounded-xl border flex items-center justify-between text-left ${selCountry === c.code ? 'border-[#1456D9] bg-[#F4F7FB]' : 'border-[#E2E6EE]'}`}>
-                                <div className="flex items-center gap-2.5"><Flag code={c.code} /><div><div className="font-bold text-sm">{c.name}</div><div className="text-xs font-mono text-slate-500">{c.dial}</div></div></div>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5F6F8] text-slate-600 border border-[#E2E6EE]">Coming Soon</span>
-                              </button>
-                            ))}
+                            {filteredCountries.map((c) => <button key={c.code} onClick={() => setSelCountry(c.code)} className={`p-3 rounded-xl border flex items-center gap-3 text-left ${selCountry === c.code ? 'bg-[#1E6BFF]/15 border-[#1E6BFF]' : 'bg-[#050811] border-white/10'}`}><Flag code={c.code} /><div><div className="font-bold text-sm">{c.name}</div><div className="text-xs font-mono text-slate-400">{c.dial}</div></div></button>)}
                           </div>
                         </div>
 
-                        <div className="lg:col-span-5 qm-card rounded-2xl p-5 space-y-3">
-                          <h2 className="font-extrabold text-[#081B38]">2. Select Service</h2>
+                        <div className="lg:col-span-5 qm-glass-card rounded-2xl p-5 space-y-3">
+                          <div className="flex justify-between items-center"><h2 className="font-extrabold">2. Select Service</h2>{quotesLoading && <span className="text-xs text-[#60A5FA]">Loading...</span>}</div>
                           <div className="flex gap-2">
-                            <input value={srvSearch} onChange={(e) => setSrvSearch(e.target.value)} placeholder="Search service..." className="flex-1 px-3 py-2 rounded-xl border border-[#E2E6EE] text-sm outline-none" />
-                            <select value={srvCat} onChange={(e) => setSrvCat(e.target.value)} className="px-2.5 py-2 rounded-xl border border-[#E2E6EE] text-xs bg-white">
-                              <option value="All">All</option><option value="Messaging">Messaging</option><option value="Productivity">Productivity</option><option value="Fintech & Cloud">Fintech</option><option value="Social">Social</option>
-                            </select>
+                            <input value={srvSearch} onChange={(e) => setSrvSearch(e.target.value)} placeholder="Search service..." className="flex-1 px-3 py-2 rounded-xl bg-[#050811] border border-white/10 text-sm outline-none" />
+                            <select value={srvCat} onChange={(e) => setSrvCat(e.target.value)} className="px-2.5 py-2 rounded-xl bg-[#050811] border border-white/10 text-xs"><option value="All">All</option><option value="Messaging">Messaging</option><option value="Productivity">Productivity</option><option value="Fintech & Cloud">Fintech</option><option value="Social">Social</option></select>
                           </div>
-                          <div className="space-y-2 max-h-[340px] overflow-y-auto">
-                            {filteredServices.map((s) => (
-                              <button key={s.id} onClick={() => setSelService(s.id)} className={`w-full p-3 rounded-xl border flex justify-between items-center ${selService === s.id ? 'border-[#1456D9] bg-[#F4F7FB]' : 'border-[#E2E6EE]'}`}>
-                                <div className="flex items-center gap-3 text-left">
-                                  <span className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-extrabold" style={{ backgroundColor: s.bg, color: s.fg }}>{s.tag}</span>
-                                  <div><div className="font-bold text-sm">{s.name}</div><div className="text-xs text-slate-500">{s.cat}</div></div>
-                                </div>
-                                <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full">Pending Sync</span>
-                              </button>
-                            ))}
+                          <div className="space-y-2 max-h-[380px] overflow-y-auto">
+                            {filteredServices.map((s) => {
+                              const q = quotes.find((item) => item.serviceId === s.id);
+                              return (
+                                <button key={s.id} onClick={() => setSelService(s.id)} className={`w-full p-3 rounded-xl border flex justify-between items-center ${selService === s.id ? 'bg-[#1E6BFF]/15 border-[#1E6BFF]' : 'bg-[#050811] border-white/10'}`}>
+                                  <div className="flex items-center gap-3 text-left"><span className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-extrabold" style={{ backgroundColor: s.bg, color: s.fg }}>{s.tag}</span><div><div className="font-bold text-sm">{s.name}</div><div className="text-[11px] text-slate-400">{q ? `${q.availableCount} available` : 'Awaiting live sync'}</div></div></div>
+                                  <div className="text-xs font-extrabold">{q ? `GH₵ ${Number(q.priceGhs).toFixed(2)}` : <span className="text-amber-300">Coming Soon</span>}</div>
+                                </button>
+                              );
+                            })}
                           </div>
-                          <button onClick={() => { setOrderStep(3); go('order'); }} className="w-full py-3 rounded-xl bg-[#1456D9] text-white font-bold text-sm">Review Purchase Flow &rarr;</button>
                         </div>
                       </div>
                     </div>
                   )}
 
                   {page === 'order' && (
-                    <div className="max-w-3xl mx-auto px-4 py-8">
-                      <div className="qm-card rounded-2xl p-6 space-y-5">
-                        <div className="flex justify-between items-center">
-                          <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">COMING SOON &bull; PENDING INTEGRATION</span>
-                          <button onClick={() => go('marketplace')} className="text-xs font-bold text-[#1456D9]">Back to Marketplace</button>
+                    <CustomerGate user={user} authLoading={authLoading} go={go}>
+                      <div className="max-w-xl mx-auto px-4 py-8">
+                        <div className="qm-glass-card rounded-2xl p-6 space-y-5">
+                          <div className="flex justify-between items-center"><h1 className="text-xl font-extrabold">Confirm Virtual Number Order</h1><Flag code={currentCountry.code} /></div>
+                          <div className="p-4 rounded-xl bg-[#050811] border border-white/10 space-y-2 text-sm">
+                            <div className="flex justify-between"><span className="text-slate-400">Country</span><strong>{currentCountry.name} ({currentCountry.dial})</strong></div>
+                            <div className="flex justify-between"><span className="text-slate-400">Service</span><strong>{currentService.name}</strong></div>
+                            <div className="flex justify-between"><span className="text-slate-400">Wallet Balance</span><strong>GH₵ {balanceGhs.toFixed(2)}</strong></div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              setBusyId('checkout');
+                              try {
+                                const res = await workerFetch('/api/orders/virtual-number', accessToken, { method: 'POST', body: JSON.stringify({ countryCode: currentCountry.code, serviceId: currentService.id }) });
+                                await loadCustomerData(user.id, accessToken);
+                                notify(`Order ${res.order.reference} created.`);
+                                go('orders');
+                              } catch (e) { notify(e.message || 'Unable to place order.'); } finally { setBusyId(null); }
+                            }}
+                            disabled={busyId === 'checkout'}
+                            className="w-full py-3.5 rounded-xl bg-[#1E6BFF] text-white font-bold text-sm qm-electric-shadow"
+                          >
+                            {busyId === 'checkout' ? 'Submitting...' : 'Place Order'}
+                          </button>
                         </div>
-                        <h1 className="text-2xl font-extrabold text-[#081B38]">Order Review &amp; Readiness</h1>
-                        <div className="p-4 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] space-y-2 text-sm">
-                          <div className="flex justify-between"><span>Country</span><strong>{currentCountry.name} ({currentCountry.dial})</strong></div>
-                          <div className="flex justify-between"><span>Service</span><strong>{currentService.name}</strong></div>
-                          <div className="flex justify-between"><span>Wallet Balance</span><strong>GH₵ 0.00</strong></div>
-                          <div className="flex justify-between pt-2 border-t border-[#E2E6EE]"><span>Live Price &amp; Stock</span><strong className="text-amber-800">Pending 5SIM Supplier Sync</strong></div>
-                        </div>
-                        <div className="p-4 rounded-xl bg-[#F4F7FB] border border-[#E2E6EE] text-xs">
-                          <strong>Service Unavailable:</strong> Real virtual number purchasing, Paystack funding, and SMS verification activate once backend integrations are connected.
-                        </div>
-                        <button onClick={() => notify('Service Unavailable: Virtual number ordering awaits 5SIM and Paystack integration.')} className="w-full py-3.5 rounded-xl bg-[#081B38] text-white font-bold text-sm">
-                          Order Service (Coming Soon)
-                        </button>
                       </div>
-                    </div>
+                    </CustomerGate>
                   )}
 
                   {page === 'orders' && (
-                    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-5">
-                      <div className="flex flex-wrap justify-between items-center gap-3">
-                        <div><h1 className="text-2xl font-extrabold text-[#081B38]">My Orders</h1><p className="text-sm text-slate-500">Track order statuses, SMS codes, cancellations &amp; refunds.</p></div>
-                        <button onClick={() => notify('Service Unavailable: Live status sync requires 5SIM integration.')} className="px-4 py-2 rounded-xl bg-white border border-[#E2E6EE] text-xs font-bold">Refresh Status</button>
+                    <CustomerGate user={user} authLoading={authLoading} go={go}>
+                      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+                        <div className="flex justify-between items-center"><h1 className="text-2xl font-extrabold">My Orders</h1><button onClick={() => go('marketplace')} className="px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">New Order</button></div>
+                        <div className="flex flex-wrap gap-2">{['all', 'pending', 'processing', 'completed', 'failed', 'cancelled'].map((t) => <button key={t} onClick={() => setOrderFilter(t)} className={`px-3.5 py-2 rounded-xl text-xs font-bold capitalize ${orderFilter === t ? 'bg-[#1E6BFF]' : 'bg-white/5 border border-white/10 text-slate-300'}`}>{t}</button>)}</div>
+                        {orders.filter((o) => orderFilter === 'all' || o.status === orderFilter).length === 0 ? (
+                          <div className="qm-glass-card rounded-2xl p-10 text-center text-xs text-slate-400">No orders found.</div>
+                        ) : (
+                          <div className="space-y-3">
+                            {orders.filter((o) => orderFilter === 'all' || o.status === orderFilter).map((o) => (
+                              <div key={o.id} className="qm-glass-card rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3">
+                                <div className="flex items-center gap-3"><Flag code={o.country_code || 'GB'} /><div><div className="font-bold text-sm">{o.country_name} &bull; {o.service_name}</div><div className="text-xs font-mono text-slate-400">{o.reference} {o.assigned_number ? `• ${o.assigned_number}` : ''}</div>{o.sms_code && <div className="text-xs font-mono text-emerald-300 mt-1">OTP: {o.sms_code}</div>}</div></div>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-extrabold text-sm">GH₵ {Number(o.amount_ghs || 0).toFixed(2)}</span>
+                                  <span className="px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-bold uppercase">{o.status}</span>
+                                  {(o.status === 'pending' || o.status === 'processing') && (
+                                    <>
+                                      <button onClick={async () => { setBusyId(o.id); try { await workerFetch(`/api/orders/${encodeURIComponent(o.id)}`, accessToken); await loadCustomerData(user.id, accessToken); } catch (e) { notify(e.message); } finally { setBusyId(null); } }} className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-bold">Refresh</button>
+                                      <button onClick={async () => { setBusyId(o.id); try { await workerFetch(`/api/orders/${encodeURIComponent(o.id)}/cancel`, accessToken, { method: 'POST' }); await loadCustomerData(user.id, accessToken); } catch (e) { notify(e.message); } finally { setBusyId(null); } }} className="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-300 text-xs font-bold">Cancel</button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <div className="flex flex-wrap gap-2">
-                        {['all', 'pending', 'processing', 'completed', 'failed', 'cancelled'].map((t) => (
-                          <button key={t} onClick={() => setOrderFilter(t)} className={`px-3.5 py-2 rounded-xl text-xs font-bold capitalize ${orderFilter === t ? 'bg-[#081B38] text-white' : 'bg-white border border-[#E2E6EE] text-slate-600'}`}>{t} (0)</button>
-                        ))}
-                      </div>
-                      <div className="qm-card rounded-2xl p-10 text-center space-y-2">
-                        <div className="font-bold text-[#081B38]">No {orderFilter === 'all' ? '' : orderFilter} orders available</div>
-                        <p className="text-xs text-slate-500 max-w-md mx-auto">Order history and live SMS verification codes will display here once Supabase, Paystack, and 5SIM integrations are connected.</p>
-                      </div>
-                    </div>
+                    </CustomerGate>
                   )}
 
                   {page === 'wallet' && (
-                    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
-                      <div className="lg:col-span-5 space-y-4">
-                        <div className="rounded-2xl bg-[#081B38] text-white p-6">
-                          <div className="text-xs text-[#C6A15B] font-bold uppercase">Available Balance</div>
-                          <div className="text-4xl font-extrabold mt-2">GH₵ 0.00</div>
-                          <p className="text-xs text-blue-200 mt-2">Non-withdrawable service wallet &bull; Paystack pending.</p>
+                    <CustomerGate user={user} authLoading={authLoading} go={go}>
+                      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <div className="lg:col-span-5 space-y-5">
+                          <div className="rounded-2xl bg-[#1E6BFF] p-6 qm-electric-shadow"><div className="text-xs font-bold text-blue-100 uppercase">Available Balance</div><div className="text-4xl font-extrabold mt-2">GH₵ {balanceGhs.toFixed(2)}</div><p className="text-xs text-blue-100 mt-2">Non-withdrawable service balance.</p></div>
+                          <form onSubmit={async (e) => { e.preventDefault(); setPayErr(''); const amt = Number(depositAmt); if (!amt || amt < 5) { setPayErr('Enter at least GH₵ 5.'); return; } setPayLoading(true); try { const r = await workerFetch('/api/payments/paystack/initialize', accessToken, { method: 'POST', body: JSON.stringify({ amountGhs: amt, channel }) }); if (r.authorizationUrl) window.location.href = r.authorizationUrl; else throw new Error('No authorizationUrl returned.'); } catch (err) { setPayErr(err.message); } finally { setPayLoading(false); } }} className="qm-glass-card rounded-2xl p-6 space-y-4">
+                            <h2 className="font-extrabold text-lg">Fund Wallet with Paystack</h2>
+                            <div className="grid grid-cols-4 gap-2">{['50', '100', '250', '500'].map((a) => <button type="button" key={a} onClick={() => setDepositAmt(a)} className={`py-2 rounded-xl text-xs font-bold border ${depositAmt === a ? 'bg-[#1E6BFF] border-[#1E6BFF]' : 'bg-[#050811] border-white/10'}`}>GH₵ {a}</button>)}</div>
+                            <input type="number" min="5" step="0.01" value={depositAmt} onChange={(e) => setDepositAmt(e.target.value)} className="w-full px-4 py-2.5 rounded-xl bg-[#050811] border border-white/15 font-bold" />
+                            <div className="grid grid-cols-2 gap-2">{['Mobile Money', 'Bank Card'].map((c) => <button type="button" key={c} onClick={() => setChannel(c)} className={`py-2 rounded-xl text-xs font-bold border ${channel === c ? 'border-[#1E6BFF] bg-[#1E6BFF]/15 text-[#60A5FA]' : 'border-white/10 text-slate-400'}`}>{c}</button>)}</div>
+                            {payErr && <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200">{payErr}</div>}
+                            <button type="submit" disabled={payLoading} className="w-full py-3.5 rounded-xl bg-[#1E6BFF] font-bold text-sm">{payLoading ? 'Connecting to Paystack...' : 'Continue to Paystack'}</button>
+                          </form>
                         </div>
-                        <div className="qm-card rounded-2xl p-5 space-y-4">
-                          <div className="flex justify-between items-center"><h2 className="font-extrabold text-[#081B38]">Deposit Funds</h2><span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">Coming Soon</span></div>
-                          <div className="grid grid-cols-4 gap-2">
-                            {['50', '100', '250', '500'].map((a) => (
-                              <button key={a} onClick={() => setDepositAmt(a)} className={`py-2 rounded-xl text-xs font-bold border ${depositAmt === a ? 'bg-[#081B38] text-white' : 'bg-[#F5F6F8] border-[#E2E6EE]'}`}>GH₵ {a}</button>
-                            ))}
-                          </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            {['Mobile Money', 'Bank Card'].map((c) => (
-                              <button key={c} onClick={() => setChannel(c)} className={`py-2 rounded-xl text-xs font-bold border ${channel === c ? 'border-[#1456D9] bg-[#F4F7FB] text-[#1456D9]' : 'border-[#E2E6EE]'}`}>{c}</button>
-                            ))}
-                          </div>
-                          <button onClick={() => notify('Service Unavailable: Paystack and Mobile Money deposits are not yet activated.')} className="w-full py-3 rounded-xl bg-[#081B38] text-white font-bold text-sm">Deposit via Paystack (Coming Soon)</button>
-                        </div>
+                        <div className="lg:col-span-7 qm-glass-card rounded-2xl p-6"><h2 className="font-extrabold text-lg mb-4">Transaction History</h2>{txns.length === 0 ? <p className="text-xs text-slate-400 py-10 text-center">No transactions recorded yet.</p> : txns.map((t) => <div key={t.id} className="py-3 border-b border-white/10 flex justify-between text-xs"><span>{t.title} ({t.status})</span><strong>GH₵ {Number(t.amount_ghs || 0).toFixed(2)}</strong></div>)}</div>
                       </div>
-                      <div className="lg:col-span-7 qm-card rounded-2xl p-6 text-center flex flex-col justify-center">
-                        <h2 className="font-extrabold text-[#081B38] mb-2">Transaction History</h2>
-                        <p className="text-xs text-slate-500">No transactions yet. Paystack deposits and order debits will appear here once activated.</p>
-                      </div>
-                    </div>
+                    </CustomerGate>
                   )}
 
                   {page === 'data-airtime' && (
-                    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-                      <h1 className="text-2xl font-extrabold text-[#081B38]">Data &amp; Airtime Marketplace (Coming Soon)</h1>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                        {NETWORKS.map((n) => (
-                          <button key={n.id} onClick={() => { setSelNet(n.id); setSelBundle(n.plans[0][0]); }} className={`text-left qm-card rounded-2xl p-5 space-y-3 ${selNet === n.id ? 'border-[#1456D9]' : ''}`}>
-                            <div className="flex justify-between items-center"><span className={`px-3 py-1 rounded-xl text-xs font-extrabold ${n.badge}`}>{n.name}</span><span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">COMING SOON</span></div>
-                            <p className="text-xs text-slate-600">{n.desc}</p>
-                          </button>
-                        ))}
-                      </div>
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+                      <div className="qm-navy-gradient rounded-2xl p-6 border border-white/10"><span className="text-xs font-bold text-amber-300">COMING SOON</span><h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Ghana Data &amp; Airtime</h1><p className="text-sm text-slate-300">MTN Ghana, Telecel Ghana, and AT Ghana services will activate once supplier APIs are connected.</p></div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">{NETWORKS.map((n) => <button key={n.id} onClick={() => setSelNet(n.id)} className={`text-left qm-glass-card rounded-2xl p-5 space-y-2 ${selNet === n.id ? 'border-[#1E6BFF]' : ''}`}><div className="flex justify-between"><span className={`px-3 py-1 rounded-xl text-xs font-extrabold ${n.badge}`}>{n.name}</span><span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-bold">COMING SOON</span></div><p className="text-xs text-slate-300">{n.desc}</p></button>)}</div>
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                        <div className="lg:col-span-7 qm-card rounded-2xl p-6 space-y-4">
-                          <h2 className="font-extrabold text-[#081B38]">{activeNet.name} Data Bundles</h2>
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            {activeNet.plans.map(([lbl, val]) => (
-                              <button key={lbl} onClick={() => setSelBundle(lbl)} className={`text-left p-4 rounded-xl border ${selBundle === lbl ? 'bg-[#F4F7FB] border-[#1456D9]' : 'bg-[#F5F6F8] border-[#E2E6EE]'}`}>
-                                <div className="text-xs text-slate-500">{val}</div>
-                                <div className="text-sm font-extrabold text-[#081B38] mt-1">{lbl}</div>
-                                <div className="text-xs text-amber-800 font-semibold mt-2">Coming Soon</div>
-                              </button>
-                            ))}
-                          </div>
-                          <button onClick={() => notify(`${activeNet.name} Data & Airtime integration is Coming Soon.`)} className="w-full py-3 rounded-xl bg-[#F2F3F5] border border-[#E2E6EE] text-xs font-bold">Service Unavailable — Coming Soon</button>
-                        </div>
-                        <div className="lg:col-span-5 qm-card rounded-2xl p-6 space-y-3">
-                          <h2 className="font-extrabold text-[#081B38]">{activeNet.name} Airtime</h2>
-                          <input placeholder="Ghana Mobile Number" className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E6EE]" />
-                          <input placeholder="Amount (GH₵)" className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E6EE]" />
-                          <button onClick={() => notify(`${activeNet.name} Airtime is Coming Soon.`)} className="w-full py-3 rounded-xl bg-[#081B38] text-white text-sm font-bold">Airtime Top-Up Coming Soon</button>
-                        </div>
+                        <div className="lg:col-span-7 qm-glass-card rounded-2xl p-6 space-y-4"><h2 className="font-extrabold">{activeNet.name} Data Bundles</h2><div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{activeNet.plans.map(([l, v]) => <div key={l} className="p-4 rounded-xl bg-[#050811] border border-white/10 space-y-1"><div className="text-xs text-slate-400">{v}</div><div className="font-bold text-sm">{l}</div><div className="text-xs text-amber-300">Coming Soon</div></div>)}</div><button onClick={() => notify(`${activeNet.name} is Coming Soon.`)} className="w-full py-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Service Unavailable — Coming Soon</button></div>
+                        <div className="lg:col-span-5 qm-glass-card rounded-2xl p-6 space-y-3"><h2 className="font-extrabold">{activeNet.name} Airtime</h2><input placeholder="Ghana Mobile Number" className="w-full px-4 py-2.5 rounded-xl bg-[#050811] border border-white/10" /><input placeholder="Amount (GH₵)" className="w-full px-4 py-2.5 rounded-xl bg-[#050811] border border-white/10" /><button onClick={() => notify(`${activeNet.name} Airtime is Coming Soon.`)} className="w-full py-3 rounded-xl bg-[#1E6BFF]/50 text-sm font-bold">Airtime Coming Soon</button></div>
                       </div>
                     </div>
                   )}
 
                   {page === 'support' && (
-                    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="qm-card rounded-2xl p-6 space-y-4">
-                        <h1 className="text-2xl font-extrabold text-[#081B38]">Customer Support</h1>
-                        <p className="text-sm text-slate-600">Email: <a href="mailto:Inhra.recruitment@gmail.com" className="font-bold text-[#1456D9]">Inhra.recruitment@gmail.com</a></p>
-                        <p className="text-sm text-slate-600">WhatsApp: <a href="https://wa.me/16146989575" target="_blank" rel="noreferrer" className="font-bold text-[#1456D9]">+16146989575</a></p>
-                        <div className="space-y-2 pt-2">
-                          {FAQS.map(([q, a]) => (
-                            <div key={q} className="p-3 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] text-xs"><div className="font-bold text-[#081B38]">{q}</div><div className="text-slate-600 mt-1">{a}</div></div>
-                          ))}
-                        </div>
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                      <div className="lg:col-span-6 qm-glass-card rounded-2xl p-6 space-y-4">
+                        <h1 className="text-2xl font-extrabold">Customer Support</h1>
+                        <p className="text-sm text-slate-300">Email: <a href="mailto:Inhra.recruitment@gmail.com" className="text-[#60A5FA] font-bold">Inhra.recruitment@gmail.com</a><br />WhatsApp: <a href="https://wa.me/16146989575" target="_blank" rel="noreferrer" className="text-[#60A5FA] font-bold">+16146989575</a></p>
+                        <div className="space-y-2">{FAQS.map(([q, a]) => <div key={q} className="p-3 rounded-xl bg-[#050811] border border-white/10 text-xs"><div className="font-bold">{q}</div><div className="text-slate-400 mt-1">{a}</div></div>)}</div>
                       </div>
-                      <form onSubmit={(e) => { e.preventDefault(); setSupNotice('Automated ticket storage awaits Supabase integration. Please email Inhra.recruitment@gmail.com or message WhatsApp +16146989575 directly.'); notify('Automated ticket submission is pending Supabase integration.'); }} className="qm-card rounded-2xl p-6 space-y-3">
-                        <h2 className="font-extrabold text-lg text-[#081B38]">Support Ticket Form</h2>
-                        {supNotice && <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">{supNotice}</div>}
-                        <input value={supSubj} onChange={(e) => setSupSubj(e.target.value)} placeholder="Subject" required className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E6EE]" />
-                        <textarea value={supMsg} onChange={(e) => setSupMsg(e.target.value)} rows="4" placeholder="How can we help?" required className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E6EE]" />
-                        <button type="submit" className="w-full py-3 rounded-xl bg-[#1456D9] text-white font-bold text-sm">Submit Request</button>
+                      <form onSubmit={async (e) => { e.preventDefault(); setSupErr(''); if (!supabaseClient || !user) { setSupErr('Sign in with an active Supabase connection to submit tickets here, or contact Email/WhatsApp directly.'); return; } setSupBusy(true); try { const ref = `QM-SUP-${Math.floor(1000 + Math.random() * 9000)}`; const { error } = await supabaseClient.from('support_tickets').insert({ user_id: user.id, reference: ref, category: supCat, subject: supSubj.trim(), message: supMsg.trim(), status: 'Open' }); if (error) throw error; setSupSubj(''); setSupMsg(''); await loadCustomerData(user.id, accessToken); notify(`Ticket ${ref} submitted.`); } catch (err) { setSupErr(err.message); } finally { setSupBusy(false); } }} className="lg:col-span-6 qm-glass-card rounded-2xl p-6 space-y-3 h-fit">
+                        <h2 className="font-extrabold text-lg">Submit Support Ticket</h2>
+                        {supErr && <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-200">{supErr}</div>}
+                        <select value={supCat} onChange={(e) => setSupCat(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10"><option>Virtual Numbers</option><option>Wallet &amp; Deposits</option><option>Account &amp; Security</option><option>Data &amp; Airtime</option></select>
+                        <input value={supSubj} onChange={(e) => setSupSubj(e.target.value)} placeholder="Subject" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
+                        <textarea value={supMsg} onChange={(e) => setSupMsg(e.target.value)} rows="4" placeholder="Describe your issue..." required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
+                        <button type="submit" disabled={supBusy} className="w-full py-3 rounded-xl bg-[#1E6BFF] font-bold text-sm">{supBusy ? 'Submitting...' : 'Submit Ticket'}</button>
                       </form>
                     </div>
                   )}
 
                   {page === 'settings' && (
-                    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      <div className="qm-card rounded-2xl p-6 space-y-3">
-                        <h1 className="text-xl font-extrabold text-[#081B38]">Platform Integration Readiness</h1>
-                        {INTEGRATIONS.map((i) => (
-                          <div key={i.name} className="p-3 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] flex justify-between items-start gap-2 text-xs">
-                            <div><div className="font-bold text-[#081B38]">{i.name}</div><div className="text-slate-500">{i.detail}</div></div>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${i.ready ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{i.ready ? 'Ready' : 'Coming Soon'}</span>
-                          </div>
-                        ))}
+                    <CustomerGate user={user} authLoading={authLoading} go={go}>
+                      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <form onSubmit={async (e) => { e.preventDefault(); if (!supabaseClient) return; const { error } = await supabaseClient.auth.updateUser({ data: { full_name: setName.trim() } }); notify(error ? error.message : 'Profile updated.'); }} className="qm-glass-card rounded-2xl p-6 space-y-3">
+                          <h2 className="font-bold">Personal Info</h2>
+                          <input value={setName} onChange={(e) => setSetName(e.target.value)} placeholder="Full Name" className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
+                          <input disabled value={user?.email || ''} className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811]/60 border border-white/10 text-slate-400" />
+                          <button type="submit" className="px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Save Profile</button>
+                        </form>
+                        <form onSubmit={async (e) => { e.preventDefault(); if (!supabaseClient || setPass.length < 8) { notify('Minimum 8 characters.'); return; } const { error } = await supabaseClient.auth.updateUser({ password: setPass }); if (!error) setSetPass(''); notify(error ? error.message : 'Password updated.'); }} className="qm-glass-card rounded-2xl p-6 space-y-3">
+                          <h2 className="font-bold">Change Password</h2>
+                          <input type="password" value={setPass} onChange={(e) => setSetPass(e.target.value)} placeholder="New password (8+ chars)" className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
+                          <button type="submit" className="px-4 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold">Update Password</button>
+                        </form>
                       </div>
-                      <div className="qm-card rounded-2xl p-6 space-y-4">
-                        <h2 className="text-xl font-extrabold text-[#081B38]">Security &amp; Login Activity</h2>
-                        <div className="p-4 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] text-xs space-y-1.5 text-slate-600">
-                          <div>Auth Method: <strong>Email &amp; Password Only</strong> (No Phone OTP)</div>
-                          <div>Wallet Policy: <strong>Non-Withdrawable Service Credits</strong></div>
-                        </div>
-                        <p className="text-xs text-slate-500">No active customer sessions recorded. Profile editing and login history activate once Supabase authentication is connected.</p>
-                      </div>
-                    </div>
+                    </CustomerGate>
                   )}
                 </main>
               </div>
             </div>
           ) : (
-            /* Public Homepage & Auth */
+            /* Public Homepage & Customer Auth */
             <>
-              <header className="sticky top-0 z-40 bg-white border-b border-[#E2E6EE]">
+              <header className="sticky top-0 z-40 qm-glass border-b border-white/10">
                 <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
                   <button onClick={() => go('home')}><Logo /></button>
                   <nav className="hidden lg:flex items-center gap-1 text-sm font-semibold">
-                    <button onClick={() => go('home')} className="px-3 py-2 rounded-xl bg-[#F4F7FB] text-[#1456D9]">Home</button>
-                    <button onClick={() => go('marketplace')} className="px-3 py-2 rounded-xl text-slate-600 hover:bg-[#F5F6F8]">Virtual Numbers</button>
-                    <button onClick={() => go('data-airtime')} className="px-3 py-2 rounded-xl text-slate-600 hover:bg-[#F5F6F8]">Data &amp; Airtime</button>
-                    <button onClick={() => go('support')} className="px-3 py-2 rounded-xl text-slate-600 hover:bg-[#F5F6F8]">Support</button>
+                    <button onClick={() => go('home')} className="px-3 py-2 rounded-xl bg-white/10 text-white">Home</button>
+                    <button onClick={() => go('marketplace')} className="px-3 py-2 rounded-xl text-slate-300 hover:text-white">Virtual Numbers</button>
+                    <button onClick={() => go('data-airtime')} className="px-3 py-2 rounded-xl text-slate-300 hover:text-white">Data &amp; Airtime</button>
+                    <button onClick={() => go('support')} className="px-3 py-2 rounded-xl text-slate-300 hover:text-white">Support</button>
                   </nav>
                   <div className="flex items-center gap-2">
-                    <button onClick={triggerInstall} className="hidden sm:inline-flex px-3 py-2 rounded-xl bg-[#F4F7FB] border border-[#E2E6EE] text-xs font-bold text-[#1456D9]">Install App</button>
-                    <button onClick={() => go('auth')} className="px-3.5 py-2 rounded-xl border border-[#E2E6EE] bg-white text-xs font-bold">Sign In</button>
-                    <button onClick={() => go('dashboard')} className="px-4 py-2 rounded-xl bg-[#1456D9] text-white text-xs font-bold">Dashboard</button>
+                    <button onClick={triggerInstall} className="hidden sm:inline-flex px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-[#60A5FA]">Install App</button>
+                    {user ? <button onClick={() => go('dashboard')} className="px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Dashboard</button> : <><button onClick={() => go('auth', 'login')} className="px-3.5 py-2 rounded-xl border border-white/15 text-xs font-bold">Sign In</button><button onClick={() => go('auth', 'register')} className="px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Get Started</button></>}
                   </div>
                 </div>
               </header>
 
               {page === 'home' ? (
-                <main className="flex-1">
-                  <section className="bg-[#081B38] text-white py-14 sm:py-20 px-4 border-b border-[#102C55]">
+                <main className="flex-1 space-y-14 pb-12">
+                  <section className="qm-navy-gradient border-b border-white/10 py-14 sm:py-20 px-4">
                     <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
                       <div className="lg:col-span-6 space-y-5">
-                        <span className="inline-block px-3.5 py-1.5 rounded-full bg-[#102C55] border border-[#C6A15B]/40 text-[#F0D8A3] text-xs font-bold">GLOBAL DIGITAL SERVICES &bull; GH₵ PRICING</span>
-                        <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight">European Virtual Numbers &amp; Digital Services, <span className="text-[#C6A15B]">Engineered for Trust.</span></h1>
-                        <p className="text-blue-100/85 text-sm sm:text-base max-w-xl">QuickMax is structured for 20 European virtual number destinations, non-withdrawable GH₵ service wallets, and dedicated customer support.</p>
-                        <div className="flex flex-wrap gap-3 pt-1">
-                          <button onClick={() => go('marketplace')} className="px-6 py-3.5 rounded-xl bg-[#1456D9] font-bold text-sm qm-royal-shadow">Explore Services &rarr;</button>
-                          <button onClick={() => go('dashboard')} className="px-6 py-3.5 rounded-xl bg-[#102C55] border border-white/15 font-bold text-sm">Get Started</button>
-                        </div>
+                        <span className="inline-block px-3.5 py-1.5 rounded-full bg-[#1E6BFF]/15 border border-[#1E6BFF]/35 text-[#60A5FA] text-xs font-bold">CUSTOMER DIGITAL SERVICES &bull; GH₵</span>
+                        <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight">European Virtual Numbers &amp; Digital Services, <span className="text-[#1E6BFF]">Built for Speed &amp; Security.</span></h1>
+                        <p className="text-slate-300 text-sm sm:text-base max-w-xl">QuickMax connects customers to 20 European virtual number destinations, Paystack GH₵ wallet funding, and Ghana telecom services.</p>
+                        <div className="flex flex-wrap gap-3"><button onClick={() => go('marketplace')} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] font-bold text-sm qm-electric-shadow">Explore Services &rarr;</button><button onClick={() => go('auth', 'register')} className="px-6 py-3.5 rounded-xl bg-white/5 border border-white/15 font-bold text-sm">Get Started</button></div>
                       </div>
                       <div className="lg:col-span-6">
-                        <div className="rounded-2xl bg-[#102C55] border border-[#23487E] p-6 max-w-md mx-auto space-y-4">
-                          <div className="flex justify-between items-center"><span className="text-[11px] font-bold px-3 py-1 rounded-full bg-[#081B38] text-blue-200">QUICKMAX PLATFORM</span><span className="px-3 py-1 rounded-lg bg-[#C6A15B] text-[#081B38] text-xs font-extrabold">SIM</span></div>
-                          <div className="p-4 rounded-xl bg-[#081B38] border border-[#23487E]"><div className="text-[10px] text-slate-400 uppercase font-bold">European Catalogue</div><div className="text-lg font-extrabold mt-1">20 European Countries Ready</div></div>
-                          <div className="grid grid-cols-2 gap-3">
-                            <div className="p-3.5 rounded-xl bg-[#081B38] border border-[#C6A15B]/30"><div className="text-[10px] text-[#C6A15B] font-bold">SERVICE WALLET</div><div className="text-base font-extrabold mt-0.5">GH₵ Currency</div></div>
-                            <div className="p-3.5 rounded-xl bg-[#1456D9]"><div className="text-[10px] text-blue-100 font-bold">LIVE SUPPLIERS</div><div className="text-base font-extrabold mt-0.5">Integration Ready</div></div>
-                          </div>
+                        <div className="qm-glass-card rounded-2xl p-6 max-w-md mx-auto space-y-4">
+                          <div className="flex justify-between text-xs font-bold"><span className="text-[#60A5FA]">QUICKMAX PLATFORM</span><span>GH₵</span></div>
+                          <div className="p-4 rounded-xl bg-[#050811] border border-white/10"><div className="text-[10px] text-slate-400">EUROPEAN VIRTUAL NUMBERS</div><div className="text-lg font-extrabold mt-1">20 European Countries</div></div>
+                          <div className="grid grid-cols-2 gap-3"><div className="p-3.5 rounded-xl bg-[#050811] border border-white/10"><div className="text-[10px] text-[#60A5FA] font-bold">PAYMENTS</div><div className="font-extrabold mt-0.5">Paystack Ready</div></div><div className="p-3.5 rounded-xl bg-[#1E6BFF]"><div className="text-[10px] text-blue-100 font-bold">ARCHITECTURE</div><div className="font-extrabold mt-0.5">Supabase + Workers</div></div></div>
                         </div>
                       </div>
                     </div>
                   </section>
 
-                  <section className="max-w-7xl mx-auto px-4 pt-8">
-                    <div className="qm-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div>
-                        <div className="text-xs font-bold text-[#1456D9] uppercase">Progressive Web App &bull; {detectedPlatform}</div>
-                        <h2 className="text-lg font-extrabold text-[#081B38]">Install QuickMax App on Your Home Screen</h2>
-                        <p className="text-xs text-slate-600">{isIos ? 'On iPhone: open QuickMax in Safari, tap Share, and select Add to Home Screen.' : 'Install directly from your browser—not an App Store or Play Store download.'}</p>
-                      </div>
-                      <div className="flex gap-2 shrink-0">
-                        <button onClick={triggerInstall} className="px-4 py-2.5 rounded-xl bg-[#1456D9] text-white text-xs font-bold">Install App</button>
-                        <button onClick={() => setInstallOpen(true)} className="px-4 py-2.5 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE] text-xs font-bold">iPhone Steps</button>
-                      </div>
+                  <section className="max-w-7xl mx-auto px-4">
+                    <div className="qm-glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div><div className="text-xs font-bold text-[#60A5FA] uppercase">Progressive Web App &bull; {platform}</div><h2 className="text-lg font-extrabold">Install QuickMax App on Android or iPhone</h2><p className="text-xs text-slate-400">{isIos ? 'On iPhone: open QuickMax in Safari, tap Share, then select Add to Home Screen.' : 'Install directly from your browser—not an App Store or Play Store app.'}</p></div>
+                      <div className="flex gap-2 shrink-0"><button onClick={triggerInstall} className="px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold">Install App</button><button onClick={() => setInstallOpen(true)} className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Install Guide</button></div>
                     </div>
                   </section>
 
-                  <section className="max-w-7xl mx-auto px-4 py-12">
-                    <div className="flex items-center justify-between mb-6"><h2 className="text-2xl font-extrabold text-[#081B38]">Featured European Countries</h2><button onClick={() => go('marketplace')} className="text-sm font-bold text-[#1456D9]">View all 20 &rarr;</button></div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {COUNTRIES.filter((c) => c.featured).map((c) => (
-                        <div key={c.code} className="qm-card rounded-2xl p-5 flex items-center justify-between">
-                          <div className="flex items-center gap-3"><Flag code={c.code} className="w-10 h-7 rounded" /><div><div className="font-bold">{c.name}</div><div className="text-xs font-mono text-slate-500">{c.dial} &bull; Pending 5SIM Sync</div></div></div>
-                          <button onClick={() => { setSelCountry(c.code); setOrderStep(3); go('order'); }} className="px-3.5 py-2 rounded-xl bg-[#081B38] text-white text-xs font-bold">Inspect</button>
-                        </div>
-                      ))}
-                    </div>
+                  <section className="max-w-7xl mx-auto px-4 space-y-6">
+                    <div className="flex justify-between items-center"><h2 className="text-2xl font-extrabold">Featured European Countries</h2><button onClick={() => go('marketplace')} className="text-sm font-bold text-[#60A5FA]">View all 20 &rarr;</button></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{COUNTRIES.filter((c) => c.featured).map((c) => <div key={c.code} className="qm-glass-card rounded-2xl p-5 flex justify-between items-center"><div className="flex items-center gap-3"><Flag code={c.code} /><div><div className="font-bold">{c.name}</div><div className="text-xs font-mono text-slate-400">{c.dial} &bull; {c.region}</div></div></div><button onClick={() => { setSelCountry(c.code); go('marketplace'); }} className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Explore</button></div>)}</div>
                   </section>
 
-                  <section className="bg-white border-y border-[#E2E6EE] py-12 px-4">
-                    <div className="max-w-7xl mx-auto space-y-6">
-                      <div className="flex justify-between items-center"><h2 className="text-2xl font-extrabold text-[#081B38]">Data &amp; Airtime (Coming Soon)</h2><button onClick={() => go('data-airtime')} className="text-sm font-bold text-[#1456D9]">View Networks &rarr;</button></div>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                        {NETWORKS.map((n) => (
-                          <div key={n.id} className="p-5 rounded-2xl bg-[#F5F6F8] border border-[#E2E6EE] space-y-2">
-                            <div className="flex justify-between items-center"><span className={`px-3 py-1 rounded-xl text-xs font-extrabold ${n.badge}`}>{n.name}</span><span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">COMING SOON</span></div>
-                            <p className="text-xs text-slate-600">{n.desc}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </section>
-
-                  <section className="max-w-7xl mx-auto px-4 py-12 grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    <div className="lg:col-span-5 space-y-3">
-                      <span className="text-xs font-extrabold uppercase text-[#1456D9]">FAQ &amp; Support</span>
-                      <h2 className="text-2xl font-extrabold text-[#081B38]">Platform Readiness</h2>
-                      <p className="text-xs text-slate-600">Email: <strong>Inhra.recruitment@gmail.com</strong><br />WhatsApp: <strong>+16146989575</strong></p>
-                    </div>
-                    <div className="lg:col-span-7 space-y-2.5">
-                      {FAQS.map(([q, a], i) => (
-                        <div key={q} className="qm-card rounded-2xl overflow-hidden">
-                          <button onClick={() => setOpenFaq(openFaq === i ? -1 : i)} className="w-full p-4 text-left flex justify-between items-center font-bold text-sm text-[#081B38]"><span>{q}</span><span>{openFaq === i ? '−' : '+'}</span></button>
-                          {openFaq === i && <div className="px-4 pb-4 text-xs text-slate-600">{a}</div>}
-                        </div>
-                      ))}
-                    </div>
+                  <section className="max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    <div className="lg:col-span-5 space-y-2"><span className="text-xs font-bold text-[#60A5FA] uppercase">FAQ &amp; Support</span><h2 className="text-2xl font-extrabold">Frequently Asked Questions</h2><p className="text-xs text-slate-400">Email: Inhra.recruitment@gmail.com &bull; WhatsApp: +16146989575</p></div>
+                    <div className="lg:col-span-7 space-y-2.5">{FAQS.map(([q, a], i) => <div key={q} className="qm-glass-card rounded-2xl"><button onClick={() => setOpenFaq(openFaq === i ? -1 : i)} className="w-full p-4 text-left flex justify-between font-bold text-sm"><span>{q}</span><span>{openFaq === i ? '−' : '+'}</span></button>{openFaq === i && <div className="px-4 pb-4 text-xs text-slate-300">{a}</div>}</div>)}</div>
                   </section>
                 </main>
               ) : (
                 <main className="flex-1 max-w-md mx-auto w-full px-4 py-12">
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!authEmail.includes('@')) { setAuthNotice('Enter a valid email address.'); return; }
-                      if (authMode !== 'forgot' && authPass.length < 6) { setAuthNotice('Password must be at least 6 characters.'); return; }
-                      const msg = 'Service Unavailable: Customer authentication is awaiting Supabase integration.';
-                      setAuthNotice(msg);
-                      notify(msg);
-                    }}
-                    className="qm-card rounded-2xl p-6 space-y-4"
-                  >
-                    <div className="flex gap-2">
-                      {['login', 'register', 'forgot'].map((m) => (
-                        <button type="button" key={m} onClick={() => { setAuthMode(m); setAuthNotice(''); }} className={`flex-1 py-2 rounded-xl text-xs font-bold capitalize ${authMode === m ? 'bg-[#1456D9] text-white' : 'bg-[#F5F6F8]'}`}>{m}</button>
-                      ))}
-                    </div>
-                    <h2 className="text-xl font-extrabold text-[#081B38] capitalize">{authMode} (Email &amp; Password Only)</h2>
-                    {authNotice && <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">{authNotice}</div>}
-                    {authMode === 'register' && <input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="Full name" required className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E6EE]" />}
-                    <input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="Email address" required className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E6EE]" />
-                    {authMode !== 'forgot' && <input type="password" value={authPass} onChange={(e) => setAuthPass(e.target.value)} placeholder="Password" required className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E6EE]" />}
-                    <button type="submit" className="w-full py-3 rounded-xl bg-[#1456D9] text-white font-bold text-sm">Continue</button>
-                    <p className="text-[11px] text-slate-400 text-center">Prepared for Supabase Email Auth &bull; Phone OTP excluded</p>
+                  <form onSubmit={handleAuthSubmit} className="qm-glass-card rounded-2xl p-6 space-y-4">
+                    <div className="flex gap-2">{['login', 'register', 'forgot'].map((m) => <button type="button" key={m} onClick={() => { setAuthMode(m); setAuthErr(''); setAuthOk(''); }} className={`flex-1 py-2 rounded-xl text-xs font-bold capitalize ${authMode === m ? 'bg-[#1E6BFF]' : 'bg-white/5 text-slate-400'}`}>{m}</button>)}</div>
+                    <h2 className="text-xl font-extrabold capitalize">{authMode} (Customer Only)</h2>
+                    {authErr && <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200">{authErr}</div>}
+                    {authOk && <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-200">{authOk}</div>}
+                    {authMode === 'register' && <input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="Full Name" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/15 outline-none" />}
+                    {authMode !== 'reset' && <input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="Email Address" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/15 outline-none" />}
+                    {authMode !== 'forgot' && <input type="password" value={authPass} onChange={(e) => setAuthPass(e.target.value)} placeholder="Password" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/15 outline-none" />}
+                    {(authMode === 'register' || authMode === 'reset') && <input type="password" value={authConfirm} onChange={(e) => setAuthConfirm(e.target.value)} placeholder="Confirm Password" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/15 outline-none" />}
+                    <button type="submit" disabled={authBusy} className="w-full py-3 rounded-xl bg-[#1E6BFF] font-bold text-sm">{authBusy ? 'Please wait...' : 'Continue'}</button>
                   </form>
                 </main>
               )}
 
-              <footer className="bg-[#081B38] text-white border-t border-[#102C55] py-10 px-4">
-                <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between gap-4 text-xs text-blue-100/80">
-                  <div><Logo dark /><p className="mt-2">Email: Inhra.recruitment@gmail.com &bull; WhatsApp: +16146989575</p></div>
-                  <div className="sm:text-right"><p>&copy; {new Date().getFullYear()} QuickMax Digital Services.</p><p className="mt-1">Non-withdrawable service wallet &bull; Email &amp; password authentication only</p></div>
+              <footer className="bg-[#071022] border-t border-white/10 py-10 px-4">
+                <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between gap-4 text-xs text-slate-400">
+                  <div><Logo /><p className="mt-2">Email: Inhra.recruitment@gmail.com &bull; WhatsApp: +16146989575</p></div>
+                  <div className="sm:text-right"><p>&copy; {new Date().getFullYear()} QuickMax Digital Services.</p><p className="mt-1">Customer-only platform &bull; Email &amp; password auth</p></div>
                 </div>
               </footer>
             </>
           )}
 
-          {/* Install Modal */}
           {installOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#081B38]/60">
-              <div className="bg-white w-full max-w-md rounded-2xl border border-[#E2E6EE] p-6 space-y-4">
-                <div className="flex justify-between items-center"><h3 className="font-extrabold text-lg text-[#081B38]">Install QuickMax App</h3><button onClick={() => setInstallOpen(false)} className="px-2.5 py-1 rounded-lg bg-[#F5F6F8] text-xs font-bold">Close</button></div>
-                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F5F6F8] border border-[#E2E6EE]">
-                  <button onClick={() => setInstallTab('android')} className={`py-2 rounded-lg text-xs font-bold ${installTab === 'android' ? 'bg-[#081B38] text-white' : 'text-slate-600'}`}>Android / Chrome</button>
-                  <button onClick={() => setInstallTab('ios')} className={`py-2 rounded-lg text-xs font-bold ${installTab === 'ios' ? 'bg-[#081B38] text-white' : 'text-slate-600'}`}>iPhone (Safari)</button>
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+              <div className="qm-glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
+                <div className="flex justify-between items-center"><h3 className="font-extrabold text-lg">Install QuickMax App</h3><button onClick={() => setInstallOpen(false)} className="px-2.5 py-1 rounded-lg bg-white/5 text-xs">Close</button></div>
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#050811] border border-white/10">
+                  <button onClick={() => setInstallTab('android')} className={`py-2 rounded-lg text-xs font-bold ${installTab === 'android' ? 'bg-[#1E6BFF]' : 'text-slate-400'}`}>Android / Chrome</button>
+                  <button onClick={() => setInstallTab('ios')} className={`py-2 rounded-lg text-xs font-bold ${installTab === 'ios' ? 'bg-[#1E6BFF]' : 'text-slate-400'}`}>iPhone (Safari)</button>
                 </div>
                 {installTab === 'ios' ? (
-                  <ol className="space-y-2 text-xs text-[#17243A]">
-                    <li className="p-3 rounded-xl bg-[#F4F7FB] border border-[#E2E6EE]">1. Open QuickMax in <strong>Safari</strong> on your iPhone.</li>
-                    <li className="p-3 rounded-xl bg-[#F4F7FB] border border-[#E2E6EE]">2. Tap the <strong>Share</strong> icon in Safari.</li>
-                    <li className="p-3 rounded-xl bg-[#F4F7FB] border border-[#E2E6EE]">3. Select <strong>Add to Home Screen</strong> and tap <strong>Add</strong>.</li>
-                  </ol>
+                  <ol className="space-y-2 text-xs text-slate-200"><li className="p-3 rounded-xl bg-[#050811] border border-white/10">1. Open QuickMax in <strong>Safari</strong>.</li><li className="p-3 rounded-xl bg-[#050811] border border-white/10">2. Tap <strong>Share</strong> in Safari.</li><li className="p-3 rounded-xl bg-[#050811] border border-white/10">3. Select <strong>Add to Home Screen</strong>.</li></ol>
                 ) : (
-                  <ol className="space-y-2 text-xs text-[#17243A]">
-                    <li className="p-3 rounded-xl bg-[#F4F7FB] border border-[#E2E6EE]">1. Open QuickMax in <strong>Chrome</strong> or <strong>Edge</strong> on Android.</li>
-                    <li className="p-3 rounded-xl bg-[#F4F7FB] border border-[#E2E6EE]">2. Tap the browser menu (<strong>&#8942;</strong>) in the top corner.</li>
-                    <li className="p-3 rounded-xl bg-[#F4F7FB] border border-[#E2E6EE]">3. Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
-                  </ol>
+                  <ol className="space-y-2 text-xs text-slate-200"><li className="p-3 rounded-xl bg-[#050811] border border-white/10">1. Open QuickMax in <strong>Chrome</strong> or <strong>Edge</strong>.</li><li className="p-3 rounded-xl bg-[#050811] border border-white/10">2. Tap menu (<strong>&#8942;</strong>) in the top corner.</li><li className="p-3 rounded-xl bg-[#050811] border border-white/10">3. Select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li></ol>
                 )}
-                <p className="text-[11px] text-slate-500">Installs as a browser web app—not via Apple App Store or Google Play Store.</p>
+                <p className="text-[11px] text-slate-400">Progressive Web App shortcut — not on Apple App Store or Google Play Store.</p>
               </div>
             </div>
           )}
 
-          {/* Mobile Bottom Nav */}
-          <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#E2E6EE] grid grid-cols-5 h-16 z-40">
+          <nav className="lg:hidden fixed bottom-0 inset-x-0 qm-glass border-t border-white/10 grid grid-cols-5 h-16 z-40 pb-safe">
             {[['home', 'Home'], ['dashboard', 'Dash'], ['marketplace', 'Numbers'], ['orders', 'Orders'], ['wallet', 'Wallet']].map(([k, l]) => (
-              <button key={k} onClick={() => go(k)} className={`text-[11px] font-bold ${page === k ? 'text-[#1456D9]' : 'text-slate-500'}`}>{l}</button>
+              <button key={k} onClick={() => go(k)} className={`text-[11px] font-bold ${page === k ? 'text-[#60A5FA]' : 'text-slate-400'}`}>{l}</button>
             ))}
           </nav>
 
-          {toast && <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 bg-[#081B38] text-white px-4 py-3 rounded-xl shadow text-xs font-semibold border border-[#C6A15B]/40">{toast}</div>}
+          {toast && <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 qm-glass-card px-4 py-3 rounded-xl text-xs font-semibold">{toast}</div>}
         </div>
       );
     }
