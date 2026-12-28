@@ -282,7 +282,6 @@
       const [orderFilter, setOrderFilter] = useState('all');
       const [busyId, setBusyId] = useState(null);
       const [depositAmt, setDepositAmt] = useState('100');
-      const [returnToCheckout, setReturnToCheckout] = useState(false);
       const [channel, setChannel] = useState('Mobile Money');
       const [payLoading, setPayLoading] = useState(false);
       const [payErr, setPayErr] = useState('');
@@ -706,7 +705,7 @@
                       </div>
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <button onClick={triggerInstall} className="inline-flex px-2.5 sm:px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-[10px] sm:text-xs font-bold text-[#60A5FA]">Install App</button>
+                      <button onClick={() => setInstallOpen(true)} className="hidden md:inline-flex px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-[#60A5FA]">Install App</button>
                       {user && <button onClick={() => go('wallet')} className="px-3 py-1.5 rounded-xl bg-[#050811] border border-white/10 text-xs font-extrabold"><span className="text-[#60A5FA] mr-1">GH₵</span>{balanceGhs.toFixed(2)}</button>}
                       <div className="relative">
                         <button onClick={() => setNotifOpen(!notifOpen)} className="relative p-2.5 rounded-xl bg-white/5 border border-white/10">
@@ -867,33 +866,13 @@
                           </div>
                           <button
                             onClick={async () => {
-                              const orderPrice = Number(activeOperatorQuote?.priceGhs || 0);
-                              const shortfall = Math.max(5, Math.ceil((orderPrice - balanceGhs) * 100) / 100);
-                              if (balanceGhs + 0.001 < orderPrice) {
-                                setDepositAmt(shortfall.toFixed(2));
-                                setPayErr('');
-                                setReturnToCheckout(true);
-                                go('wallet');
-                                notify('Insufficient balance. Please deposit at least GH₵ ' + shortfall.toFixed(2) + ' to continue.');
-                                return;
-                              }
                               setBusyId('checkout');
                               try {
                                 const res = await workerFetch('/api/orders/virtual-number', accessToken, { method: 'POST', body: JSON.stringify({ countryCode: currentCountry.code, serviceId: currentService.id, operator: activeOperatorQuote?.operator, expectedPriceGhs: activeOperatorQuote?.priceGhs }) });
                                 await loadCustomerData(user.id, accessToken);
-                                notify('Order ' + res.order.reference + ' created.');
+                                notify(`Order ${res.order.reference} created.`);
                                 go('orders');
-                              } catch (e) {
-                                if (/insufficient.*balance|balance.*insufficient|not enough.*balance/i.test(e.message || '')) {
-                                  setDepositAmt(shortfall.toFixed(2));
-                                  setPayErr('');
-                                  setReturnToCheckout(true);
-                                  go('wallet');
-                                  notify('Please deposit at least GH₵ ' + shortfall.toFixed(2) + ' to complete your order.');
-                                } else {
-                                  notify(e.message || 'Unable to place order.');
-                                }
-                              } finally { setBusyId(null); }
+                              } catch (e) { notify(e.message || 'Unable to place order.'); } finally { setBusyId(null); }
                             }}
                             disabled={busyId === 'checkout' || !activeOperatorQuote}
                             className="w-full py-3.5 rounded-xl bg-[#1E6BFF] disabled:opacity-40 text-white font-bold text-sm qm-electric-shadow"
@@ -924,22 +903,18 @@
     </div>
     <div className="text-xs font-mono text-slate-400">
       {o.reference || o.id}
-      {o.phone_number ? ' • ' + o.phone_number : ''}
+      {o.phone_number ? ` • ${o.phone_number}` : ''}
     </div>
-    {o.provider_status && <div className="text-[10px] text-slate-500 mt-1">Supplier: {String(o.provider_status).replace(/_/g, ' ')}</div>}
     {o.sms_code && (
-      <div className="mt-2 inline-flex items-center gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1.5 text-xs font-mono text-emerald-300">
-        <span>SMS code: {o.sms_code}</span>
-        <button type="button" onClick={() => { navigator.clipboard?.writeText(String(o.sms_code)); notify('SMS code copied.'); }} className="font-sans font-bold text-emerald-200">Copy</button>
+      <div className="text-xs font-mono text-emerald-300 mt-1">
+        OTP: {o.sms_code}
       </div>
-    )}
-    <div className="text-[10px] text-slate-500 mt-1">Created: {o.created_at ? new Date(o.created_at).toLocaleString() : '—'}{o.updated_at ? ' · Updated: ' + new Date(o.updated_at).toLocaleString() : ''}</div>
     )}
   </div>
 </div>
                                 <div className="flex items-center gap-2">
                                   <span className="font-extrabold text-sm">GH₵ {Number(o.amount || 0).toFixed(2)}</span>
-                                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${o.status === 'completed' ? 'bg-emerald-500/15 text-emerald-300' : o.status === 'failed' || o.status === 'cancelled' ? 'bg-rose-500/15 text-rose-300' : 'bg-amber-500/15 text-amber-200'}`}>{o.status === 'processing' ? 'In progress' : o.status}</span>
+                                  <span className="px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-bold uppercase">{o.status}</span>
                                   {(o.status === 'pending' || o.status === 'processing') && (
                                     <>
                                       <button onClick={async () => { setBusyId(o.id); try { await workerFetch(`/api/orders/${encodeURIComponent(o.id)}`, accessToken); await loadCustomerData(user.id, accessToken); } catch (e) { notify(e.message); } finally { setBusyId(null); } }} className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-bold">Refresh</button>
@@ -960,9 +935,8 @@
                       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
                         <div className="lg:col-span-5 space-y-5">
                           <div className="rounded-2xl bg-[#1E6BFF] p-6 qm-electric-shadow"><div className="text-xs font-bold text-blue-100 uppercase">Available Balance</div><div className="text-4xl font-extrabold mt-2">GH₵ {balanceGhs.toFixed(2)}</div><p className="text-xs text-blue-100 mt-2">Non-withdrawable service balance.</p></div>
-                          {returnToCheckout && <div className="lg:col-span-5 p-4 rounded-2xl bg-blue-500/10 border border-blue-400/30 text-sm"><div className="font-extrabold text-[#93C5FD]">Complete your virtual number purchase</div><p className="text-xs text-slate-300 mt-1">Your selected service, country and operator are saved. Deposit the required amount, then return to confirm your order.</p><button type="button" onClick={() => go('order')} className="mt-3 px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Return to order</button></div>}
                           <form onSubmit={async (e) => { e.preventDefault(); setPayErr(''); const amt = Number(depositAmt); if (!amt || amt < 5) { setPayErr('Enter at least GH₵ 5.'); return; } setPayLoading(true); try { const r = await workerFetch('/api/payments/paystack/initialize', accessToken, { method: 'POST', body: JSON.stringify({ amountGhs: amt, channel }) }); if (r.authorizationUrl) window.location.href = r.authorizationUrl; else throw new Error('No authorizationUrl returned.'); } catch (err) { setPayErr(err.message); } finally { setPayLoading(false); } }} className="qm-glass-card rounded-2xl p-6 space-y-4">
-                            <div><h2 className="font-extrabold text-lg">Fund Wallet with Paystack</h2><p className="text-xs text-slate-400 mt-1">Top up securely in GH₵ using Mobile Money or a bank card. Your wallet is credited after payment verification.</p></div>
+                            <h2 className="font-extrabold text-lg">Fund Wallet with Paystack</h2>
                             <div className="grid grid-cols-4 gap-2">{['50', '100', '250', '500'].map((a) => <button type="button" key={a} onClick={() => setDepositAmt(a)} className={`py-2 rounded-xl text-xs font-bold border ${depositAmt === a ? 'bg-[#1E6BFF] border-[#1E6BFF]' : 'bg-[#050811] border-white/10'}`}>GH₵ {a}</button>)}</div>
                             <input type="number" min="5" step="0.01" value={depositAmt} onChange={(e) => setDepositAmt(e.target.value)} className="w-full px-4 py-2.5 rounded-xl bg-[#050811] border border-white/15 font-bold" />
                             <div className="grid grid-cols-2 gap-2">{['Mobile Money', 'Bank Card'].map((c) => <button type="button" key={c} onClick={() => setChannel(c)} className={`py-2 rounded-xl text-xs font-bold border ${channel === c ? 'border-[#1E6BFF] bg-[#1E6BFF]/15 text-[#60A5FA]' : 'border-white/10 text-slate-400'}`}>{c}</button>)}</div>
@@ -970,7 +944,7 @@
                             <button type="submit" disabled={payLoading} className="w-full py-3.5 rounded-xl bg-[#1E6BFF] font-bold text-sm">{payLoading ? 'Connecting to Paystack...' : 'Continue to Paystack'}</button>
                           </form>
                         </div>
-                       <div className="lg:col-span-7 qm-glass-card rounded-2xl p-6"><div className="flex items-center justify-between gap-3 mb-4"><h2 className="font-extrabold text-lg">Transaction History</h2><button type="button" onClick={() => loadCustomerData(user.id, accessToken)} disabled={dataLoading} className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-bold">{dataLoading ? 'Refreshing…' : 'Refresh'}</button></div>{txns.length === 0 ? <p className="text-xs text-slate-400 py-10 text-center">No transactions recorded yet.</p> : txns.map((t) => <div key={t.id} className="py-3 border-b border-white/10 flex justify-between text-xs"><span>{t.description || t.type || 'Transaction'} ({t.status})</span><strong>GH₵ {Number(t.amount || 0).toFixed(2)}</strong></div>)}</div>
+                       <div className="lg:col-span-7 qm-glass-card rounded-2xl p-6"><h2 className="font-extrabold text-lg mb-4">Transaction History</h2>{txns.length === 0 ? <p className="text-xs text-slate-400 py-10 text-center">No transactions recorded yet.</p> : txns.map((t) => <div key={t.id} className="py-3 border-b border-white/10 flex justify-between text-xs"><span>{t.description || t.type || 'Transaction'} ({t.status})</span><strong>GH₵ {Number(t.amount || 0).toFixed(2)}</strong></div>)}</div>
                       </div>
                     </CustomerGate>
                   )}
@@ -1037,7 +1011,7 @@
                     <button onClick={() => go('support')} className="px-3 py-2 rounded-xl text-slate-300 hover:text-white">Support</button>
                   </nav>
                   <div className="flex items-center gap-2">
-                    <button onClick={triggerInstall} className="inline-flex px-2.5 sm:px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-[10px] sm:text-xs font-bold text-[#60A5FA]">Install App</button>
+                    <button onClick={triggerInstall} className="hidden sm:inline-flex px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-[#60A5FA]">Install App</button>
                     {user ? <button onClick={() => go('dashboard')} className="px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Dashboard</button> : <><button onClick={() => go('auth', 'login')} className="px-3.5 py-2 rounded-xl border border-white/15 text-xs font-bold">Sign In</button><button onClick={() => go('auth', 'register')} className="px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Get Started</button></>}
                   </div>
                 </div>
@@ -1048,15 +1022,14 @@
                   <section className="qm-navy-gradient border-b border-white/10 py-14 sm:py-20 px-4">
                     <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
                       <div className="lg:col-span-6 space-y-5">
-                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-200 text-xs font-extrabold tracking-wide">🎄 MERRY CHRISTMAS FROM QUICKMAX</div>
-                        <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight">Merry Christmas! <span className="text-[#60A5FA]">Welcome to QuickMax.</span></h1>
-                        <p className="text-slate-200 text-sm sm:text-base max-w-xl">Celebrate the season with a smoother way to access virtual numbers and digital services. Enjoy a secure customer experience, transparent pricing and convenient wallet payments.</p>
-                        <div className="flex flex-wrap gap-3"><button onClick={() => go('services')} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] font-bold text-sm qm-electric-shadow">Explore Services &rarr;</button><button onClick={triggerInstall} className="px-6 py-3.5 rounded-xl bg-emerald-600/20 border border-emerald-400/30 text-emerald-100 font-bold text-sm">⬇ Install QuickMax</button><button onClick={() => go('auth', 'register')} className="px-6 py-3.5 rounded-xl bg-white/5 border border-white/15 font-bold text-sm">Get Started</button></div>
+                        <span className="inline-block px-3.5 py-1.5 rounded-full bg-[#1E6BFF]/15 border border-[#1E6BFF]/35 text-[#60A5FA] text-xs font-bold">CUSTOMER DIGITAL SERVICES &bull; GH₵</span>
+                        <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight">European Virtual Numbers &amp; Digital Services, <span className="text-[#1E6BFF]">Built for Speed &amp; Security.</span></h1>
+                        <p className="text-slate-300 text-sm sm:text-base max-w-xl">QuickMax connects customers to 20 European virtual number destinations, Paystack GH₵ wallet funding, and Ghana telecom services.</p>
+                        <div className="flex flex-wrap gap-3"><button onClick={() => go('services')} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] font-bold text-sm qm-electric-shadow">Explore Services &rarr;</button><button onClick={() => go('auth', 'register')} className="px-6 py-3.5 rounded-xl bg-white/5 border border-white/15 font-bold text-sm">Get Started</button></div>
                       </div>
                       <div className="lg:col-span-6">
-                        <div className="qm-glass-card rounded-2xl p-6 max-w-md mx-auto space-y-4 border border-emerald-400/20">
-                          <div className="flex justify-between items-center text-xs font-bold"><span className="text-emerald-200">🎄 SEASON'S GREETINGS</span><span className="text-[#60A5FA]">QUICKMAX</span></div>
-                          <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/20 p-3 text-center"><div className="text-lg font-extrabold text-emerald-100">Warm wishes &amp; smarter services</div><div className="text-[10px] text-emerald-200/80 mt-1">Secure • Simple • Convenient</div></div>
+                        <div className="qm-glass-card rounded-2xl p-6 max-w-md mx-auto space-y-4">
+                          <div className="flex justify-between text-xs font-bold"><span className="text-[#60A5FA]">QUICKMAX PLATFORM</span><span>GH₵</span></div>
                           <div className="p-4 rounded-xl bg-[#050811] border border-white/10"><div className="text-[10px] text-slate-400">EUROPEAN VIRTUAL NUMBERS</div><div className="text-lg font-extrabold mt-1">20 European Countries</div></div>
                           <div className="grid grid-cols-2 gap-3"><div className="p-3.5 rounded-xl bg-[#050811] border border-white/10"><div className="text-[10px] text-[#60A5FA] font-bold">PAYMENTS</div><div className="font-extrabold mt-0.5">Paystack Ready</div></div><div className="p-3.5 rounded-xl bg-[#1E6BFF]"><div className="text-[10px] text-blue-100 font-bold">ARCHITECTURE</div><div className="font-extrabold mt-0.5">Supabase + Workers</div></div></div>
                         </div>
