@@ -1,4 +1,3 @@
-
 name = "quickmax-new"
 main = "src/index.js"
 compatibility_date = "2026-12-27"
@@ -7,3 +6,6 @@ compatibility_date = "2026-12-27"
 directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/api/*"]
+
+[triggers]
+crons = ["*/2 * * * *"]
