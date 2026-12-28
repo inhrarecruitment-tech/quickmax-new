@@ -451,7 +451,20 @@ async function createVirtualNumber(request, env) {
 
   if (!supplierId) {
     // Without a supplier activation ID, automated status checks are impossible.
-    // Keep the order pending rather than guessing whether a purchase occurred.
+    // Record the supplier response for support review; never guess/refund.
+    await db(
+      env,
+      `orders?id=eq.${orderId}`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          provider_status: ("REVIEW_REQUIRED: " + supplierMessage).slice(0, 250),
+          updated_at: new Date().toISOString(),
+        }),
+      }
+    );
+
     return json({
       error: "5SIM has not returned an activation reference. Your order is held for review; please do not order again yet.",
       order: { id: orderId, reference, operator },
