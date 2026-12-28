@@ -212,7 +212,7 @@ async function getQuotes(countryCode, env) {
     }
 
     const operators = Array.from(operatorMap.values())
-      .filter((item) => item.availableCount > 0)
+      .filter((item) => item.availableCount > 0 && item.operator !== "any")
       .sort((a, b) => a.priceGhs - b.priceGhs);
 
     if (!operators.length) continue;
