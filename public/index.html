@@ -356,7 +356,13 @@
           setAuthLoading(false);
         });
 
-        const { data: sub } = supabaseClient.auth.onAuthStateChange((_ev, s) => {
+        const { data: sub } = supabaseClient.auth.onAuthStateChange((event, s) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    setPage('auth');
+    setAuthMode('reset');
+    setAuthErr('');
+    setAuthOk('');
+  }
           if (s?.user) {
             const name = s.user.user_metadata?.full_name || s.user.email;
             setUser({ id: s.user.id, email: s.user.email, fullName: name });
