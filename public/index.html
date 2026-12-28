@@ -306,28 +306,81 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       };
 
-      const loadCustomerData = async (uid, token) => {
+            const loadCustomerData = async (uid, token) => {
         if (!supabaseClient) return;
         setDataLoading(true);
+
         try {
           const [wRes, oRes, tRes, kRes] = await Promise.all([
-            supabaseClient.from('wallets').select('balance_ghs').eq('user_id', uid).maybeSingle(),
-            supabaseClient.from('orders').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(50),
-            supabaseClient.from('wallet_transactions').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(50),
-            supabaseClient.from('support_tickets').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(20),
+            supabaseClient.from('wallets')
+              .select('balance')
+              .eq('user_id', uid)
+              .maybeSingle(),
+
+            supabaseClient.from('orders')
+              .select('*')
+              .eq('user_id', uid)
+              .order('created_at', { ascending: false })
+              .limit(50),
+
+            supabaseClient.from('wallet_transactions')
+              .select('*')
+              .eq('user_id', uid)
+              .order('created_at', { ascending: false })
+              .limit(50),
+
+            supabaseClient.from('support_tickets')
+              .select('*')
+              .eq('user_id', uid)
+              .order('created_at', { ascending: false })
+              .limit(20),
           ]);
-          if (wRes.data && typeof wRes.data.balance_ghs === 'number') setBalanceGhs(wRes.data.balance_ghs);
+
+          if (wRes.error) throw wRes.error;
+          if (oRes.error) throw oRes.error;
+          if (tRes.error) throw tRes.error;
+
+          if (wRes.data) {
+            setBalanceGhs(Number(wRes.data.balance || 0));
+          }
+
           if (Array.isArray(oRes.data)) setOrders(oRes.data);
           if (Array.isArray(tRes.data)) setTxns(tRes.data);
           if (Array.isArray(kRes.data)) setTickets(kRes.data);
 
           const ref = new URLSearchParams(window.location.search).get('reference');
+
           if (ref && token && hasWorker) {
-            const ver = await workerFetch(`/api/payments/paystack/verify?reference=${encodeURIComponent(ref)}`, token);
-            if (typeof ver.balanceGhs === 'number') setBalanceGhs(ver.balanceGhs);
-            if (ver.transaction) setTxns((p) => [ver.transaction, ...p]);
+            const ver = await workerFetch(
+              `/api/payments/paystack/verify?reference=${encodeURIComponent(ref)}`,
+              token
+            );
+
+            if (typeof ver.balanceGhs === 'number') {
+              setBalanceGhs(ver.balanceGhs);
+            }
+
             notify(`Deposit verified (${ref}).`);
             window.history.replaceState({}, '', window.location.pathname);
+
+            const fresh = await supabaseClient
+              .from('wallets')
+              .select('balance')
+              .eq('user_id', uid)
+              .maybeSingle();
+
+            if (fresh.data) {
+              setBalanceGhs(Number(fresh.data.balance || 0));
+            }
+
+            const transactions = await supabaseClient
+              .from('wallet_transactions')
+              .select('*')
+              .eq('user_id', uid)
+              .order('created_at', { ascending: false })
+              .limit(50);
+
+            if (transactions.data) setTxns(transactions.data);
           }
         } catch (e) {
           notify(e.message || 'Unable to sync customer data.');
