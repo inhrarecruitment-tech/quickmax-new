@@ -307,6 +307,9 @@
       const [installOpen, setInstallOpen] = useState(false);
       const [installTab, setInstallTab] = useState('android');
       const [deferredPrompt, setDeferredPrompt] = useState(null);
+      const [adminData, setAdminData] = useState(null);
+      const [adminLoading, setAdminLoading] = useState(false);
+      const [adminError, setAdminError] = useState("");
 
       const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
       const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -323,7 +326,18 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       };
 
-            const loadCustomerData = async (uid, token) => {
+            const loadAdminData = async () => {
+        if (!user || user.email?.toLowerCase() !== 'inhra.recruitment@gmail.com') {
+          setAdminError('Administrator access is not authorized.');
+          return;
+        }
+        setAdminLoading(true); setAdminError('');
+        try { setAdminData(await workerFetch('/api/admin/overview', accessToken)); }
+        catch (e) { setAdminError(e.message || 'Unable to load admin data.'); }
+        finally { setAdminLoading(false); }
+      };
+
+      const loadCustomerData = async (uid, token) => {
         if (!supabaseClient) return;
         setDataLoading(true);
 
@@ -451,6 +465,7 @@
       }, []);
 
       useEffect(() => {
+        if (page === 'admin' && user && accessToken) loadAdminData();
         if (page !== 'marketplace' && page !== 'operators' && page !== 'order') return;
         if (!hasWorker) {
           setQuotes([]);
@@ -621,6 +636,7 @@
 
 
       const navItems = [
+        ...(user?.email?.toLowerCase() === 'inhra.recruitment@gmail.com' ? [{ key: 'admin', label: 'Admin Dashboard', icon: 'settings' }] : []),
         { key: 'dashboard', label: 'Dashboard', icon: 'dash' },
         { key: 'services', label: 'Virtual Numbers', icon: 'globe' },
         { key: 'orders', label: 'My Orders', icon: 'orders' },
@@ -777,6 +793,25 @@
                         </div>
                       </div>
                     </CustomerGate>
+                  )}
+
+                  {page === 'admin' && (
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+                      <div className="qm-glass-card rounded-2xl p-6 flex flex-wrap items-center justify-between gap-3">
+                        <div><div className="text-xs uppercase tracking-widest text-[#60A5FA] font-extrabold">Owner access</div><h1 className="text-2xl sm:text-3xl font-extrabold mt-1">QuickMax Admin Dashboard</h1><p className="text-xs text-slate-400 mt-1">Signed in as {user?.email}. Read-only monitoring.</p></div>
+                        <button onClick={loadAdminData} disabled={adminLoading} className="px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold disabled:opacity-50">{adminLoading ? 'Refreshing…' : 'Refresh data'}</button>
+                      </div>
+                      {adminError && <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">{adminError}</div>}
+                      {adminLoading && !adminData && <div className="qm-glass-card rounded-xl p-6 text-sm text-slate-300">Loading secure admin data…</div>}
+                      {adminData && <>
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                          {[['Customers',adminData.customers?.length],['Orders',Array.isArray(adminData.orders)?adminData.orders.length:'Unavailable'],['Wallet records',Array.isArray(adminData.wallets)?adminData.wallets.length:'Unavailable'],['Support tickets',Array.isArray(adminData.support_tickets)?adminData.support_tickets.length:'Unavailable']].map(([label,value])=><div key={label} className="qm-glass-card rounded-2xl p-4"><div className="text-xs text-slate-400">{label} · latest 100</div><div className="text-2xl font-extrabold mt-2">{value ?? 0}</div></div>)}
+                        </div>
+                        {adminData.customersError && <p className="text-xs text-amber-300">Customer list: {adminData.customersError}</p>}
+                        {['orders','wallet_transactions','support_tickets'].map((key)=><section key={key} className="qm-glass-card rounded-2xl p-4 overflow-x-auto"><h2 className="font-extrabold capitalize mb-3">{key.replaceAll('_',' ')}</h2>{Array.isArray(adminData[key]) && adminData[key].length ? <table className="w-full text-left text-xs min-w-[520px]"><thead className="text-slate-400"><tr>{Object.keys(adminData[key][0]).slice(0,6).map(k=><th key={k} className="p-2">{k}</th>)}</tr></thead><tbody>{adminData[key].slice(0,15).map((row,i)=><tr key={row.id || i} className="border-t border-white/10">{Object.keys(adminData[key][0]).slice(0,6).map(k=><td key={k} className="p-2 max-w-[180px] truncate">{typeof row[k] === 'object' ? JSON.stringify(row[k]) : String(row[k] ?? '—')}</td>)}</tr>)}</tbody></table> : <p className="text-xs text-slate-400">{adminData[key]?._error || 'No records returned.'}</p>}</section>)}
+                        <p className="text-[11px] text-slate-500">{adminData.note} Customer accounts are limited to 100 per request. This first release is read-only; it cannot change balances, issue refunds or edit prices.</p>
+                      </>}
+                    </div>
                   )}
 
                   {page === 'services' && (
