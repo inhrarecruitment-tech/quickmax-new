@@ -95,6 +95,42 @@ function getPriceEntries(data, country, service) {
   });
 }
 
+async function getAdminUser(request, env) {
+  const user = await getUser(request, env);
+  const allowedEmail = String(env.QUICKMAX_ADMIN_EMAIL || "").trim().toLowerCase();
+  if (!allowedEmail || String(user.email || "").trim().toLowerCase() !== allowedEmail) {
+    throw new Error("Administrator access is not authorized.");
+  }
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Admin data service is not configured.");
+  return user;
+}
+
+async function getAdminOverview(request, env) {
+  await getAdminUser(request, env);
+  const tables = ["orders", "wallets", "wallet_transactions", "support_tickets"];
+  const results = await Promise.all(tables.map(async (table) => {
+    try { return [table, await db(env, table + "?select=*&limit=100")]; }
+    catch (error) { return [table, { _error: error.message }]; }
+  }));
+  let customers = [], customersError = "";
+  try {
+    const response = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users?page=1&per_page=100`, {
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.msg || payload.message || "Unable to load customers.");
+    customers = payload.users || [];
+  } catch (error) { customersError = error.message; }
+  const data = Object.fromEntries(results);
+  return json({
+    success: true,
+    customers: customers.map((u) => ({ id: u.id, email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at, confirmed_at: u.confirmed_at })),
+    customersError, orders: data.orders, wallets: data.wallets,
+    wallet_transactions: data.wallet_transactions, support_tickets: data.support_tickets,
+    note: "Latest 100 records per section. Read-only administrator view."
+  });
+}
+
 async function getUser(request, env) {
   const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
 
@@ -686,6 +722,11 @@ export default {
     try {
       if (request.method === "OPTIONS") {
         return new Response(null, { headers: corsHeaders });
+      }
+
+      if (url.pathname === "/api/admin/overview" && request.method === "GET") {
+        await getAdminUser(request, env);
+        return await getAdminOverview(request, env);
       }
 
       if (url.pathname === "/api/health" && request.method === "GET") {
