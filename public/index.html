@@ -859,7 +859,7 @@
   </div>
 </div>
                                 <div className="flex items-center gap-2">
-                                  <span className="font-extrabold text-sm">GH₵ {Number(o.amount_ghs || 0).toFixed(2)}</span>
+                                  <span className="font-extrabold text-sm">GH₵ {Number(o.amount || 0).toFixed(2)}</span>
                                   <span className="px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-bold uppercase">{o.status}</span>
                                   {(o.status === 'pending' || o.status === 'processing') && (
                                     <>
