@@ -924,12 +924,16 @@
     </div>
     <div className="text-xs font-mono text-slate-400">
       {o.reference || o.id}
-      {o.phone_number ? ` • ${o.phone_number}` : ''}
+      {o.phone_number ? ' • ' + o.phone_number : ''}
     </div>
+    {o.provider_status && <div className="text-[10px] text-slate-500 mt-1">Supplier: {String(o.provider_status).replace(/_/g, ' ')}</div>}
     {o.sms_code && (
-      <div className="text-xs font-mono text-emerald-300 mt-1">
-        OTP: {o.sms_code}
+      <div className="mt-2 inline-flex items-center gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1.5 text-xs font-mono text-emerald-300">
+        <span>SMS code: {o.sms_code}</span>
+        <button type="button" onClick={() => { navigator.clipboard?.writeText(String(o.sms_code)); notify('SMS code copied.'); }} className="font-sans font-bold text-emerald-200">Copy</button>
       </div>
+    )}
+    <div className="text-[10px] text-slate-500 mt-1">Created: {o.created_at ? new Date(o.created_at).toLocaleString() : '—'}{o.updated_at ? ' · Updated: ' + new Date(o.updated_at).toLocaleString() : ''}</div>
     )}
   </div>
 </div>
