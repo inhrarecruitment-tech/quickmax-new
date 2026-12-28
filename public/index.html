@@ -638,11 +638,27 @@
                       <button onClick={() => setMenuOpen(!menuOpen)} className="lg:hidden px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Menu</button>
                     </div>
                   </div>
-                  {menuOpen && (
+                                    {menuOpen && (
                     <div className="lg:hidden bg-[#071022] border-t border-white/10 p-3 grid grid-cols-2 gap-2">
                       {[['home', 'Home'], ...navItems.map((n) => [n.key, n.label])].map(([k, l]) => (
                         <button key={k} onClick={() => go(k)} className={`p-2.5 rounded-xl text-xs font-bold text-left ${page === k ? 'bg-[#1E6BFF]' : 'bg-white/5 text-slate-300'}`}>{l}</button>
                       ))}
+                      {user && (
+                        <button
+                          onClick={async () => {
+                            const { error } = await supabaseClient.auth.signOut();
+                            if (error) {
+                              notify(error.message);
+                              return;
+                            }
+                            go('home');
+                            notify('Signed out successfully.');
+                          }}
+                          className="col-span-2 p-3 rounded-xl bg-rose-500/15 text-rose-300 text-xs font-bold text-left"
+                        >
+                          Sign Out
+                        </button>
+                      )}
                     </div>
                   )}
                 </header>
