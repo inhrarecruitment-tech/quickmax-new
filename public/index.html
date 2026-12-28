@@ -262,6 +262,7 @@
       const [srvCat, setSrvCat] = useState('All');
       const [selCountry, setSelCountry] = useState('GB');
       const [selService, setSelService] = useState('whatsapp');
+      const [selOperator, setSelOperator] = useState('');
       const [orderFilter, setOrderFilter] = useState('all');
       const [busyId, setBusyId] = useState(null);
       const [depositAmt, setDepositAmt] = useState('100');
@@ -449,6 +450,13 @@
         return () => { stop = true; };
       }, [page, selCountry, accessToken]);
 
+      useEffect(() => {
+        const operatorQuotes = quotes.find((q) => q.serviceId === selService)?.operators || [];
+        if (!operatorQuotes.some((item) => item.operator === selOperator)) {
+          setSelOperator(operatorQuotes[0]?.operator || '');
+        }
+      }, [quotes, selService, selCountry]);
+
       const triggerInstall = async () => {
         if (deferredPrompt) {
           await deferredPrompt.prompt();
@@ -619,6 +627,7 @@
       const currentCountry = COUNTRIES.find((c) => c.code === selCountry) || COUNTRIES[0];
       const currentService = SERVICES.find((s) => s.id === selService) || SERVICES[0];
       const activeQuote = quotes.find((q) => q.serviceId === selService);
+      const activeOperatorQuote = activeQuote?.operators?.find((item) => item.operator === selOperator) || activeQuote?.operators?.[0] || null;
       const activeNet = NETWORKS.find((n) => n.id === selNet) || NETWORKS[0];
       const isPublicOrAuth = page === 'home' || page === 'auth';
       const unreadNotifs = notifs.filter((n) => !n.read).length;
@@ -763,7 +772,7 @@
                         </div>
                         <div className="qm-glass-card rounded-2xl p-4 min-w-[250px] flex flex-col justify-between">
                           <div className="flex items-center gap-3"><Flag code={currentCountry.code} /><div><div className="font-bold text-sm">{currentCountry.name}</div><div className="text-xs text-slate-400">{currentService.name}</div></div></div>
-                          <div className="mt-3 pt-3 border-t border-white/10 flex justify-between items-center"><span className="text-sm font-extrabold">{activeQuote ? `GH₵ ${Number(activeQuote.priceGhs).toFixed(2)}` : 'Quote Unavailable'}</span><button onClick={() => go('order')} className="px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Continue &rarr;</button></div>
+                          <div className="mt-3 pt-3 border-t border-white/10 flex justify-between items-center"><span className="text-sm font-extrabold">{activeOperatorQuote ? `GH₵ ${Number(activeOperatorQuote.priceGhs).toFixed(2)}` : 'Quote Unavailable'}</span><button disabled={!activeOperatorQuote} onClick={() => go('order')} className="px-4 py-2 rounded-xl bg-[#1E6BFF] disabled:opacity-40 text-xs font-bold">Continue &rarr;</button></div>
                         </div>
                       </div>
 
@@ -795,6 +804,21 @@
                               );
                             })}
                           </div>
+                          {activeQuote?.operators?.length > 0 ? (
+                            <div className="pt-3 border-t border-white/10 space-y-2">
+                              <label className="block text-sm font-extrabold">3. Select Network Operator</label>
+                              <select value={activeOperatorQuote?.operator || ''} onChange={(e) => setSelOperator(e.target.value)} className="w-full px-3 py-3 rounded-xl bg-[#050811] border border-white/10 text-sm">
+                                {activeQuote.operators.map((op) => (
+                                  <option key={op.operator} value={op.operator}>
+                                    {op.operator.replace(/[-_]/g, ' ')} — GH₵ {Number(op.priceGhs).toFixed(2)} ({op.availableCount} available)
+                                  </option>
+                                ))}
+                              </select>
+                              <p className="text-[11px] text-slate-400">Each operator has its own live supplier price. QuickMax rechecks the selected operator before charging your wallet.</p>
+                            </div>
+                          ) : (
+                            <p className="text-xs text-amber-300">No operator quotes are currently available for this service and country.</p>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -808,20 +832,22 @@
                           <div className="p-4 rounded-xl bg-[#050811] border border-white/10 space-y-2 text-sm">
                             <div className="flex justify-between"><span className="text-slate-400">Country</span><strong>{currentCountry.name} ({currentCountry.dial})</strong></div>
                             <div className="flex justify-between"><span className="text-slate-400">Service</span><strong>{currentService.name}</strong></div>
+                            <div className="flex justify-between"><span className="text-slate-400">Operator</span><strong className="capitalize">{activeOperatorQuote?.operator || 'Unavailable'}</strong></div>
+                            <div className="flex justify-between"><span className="text-slate-400">Price</span><strong>GH₵ {Number(activeOperatorQuote?.priceGhs || 0).toFixed(2)}</strong></div>
                             <div className="flex justify-between"><span className="text-slate-400">Wallet Balance</span><strong>GH₵ {balanceGhs.toFixed(2)}</strong></div>
                           </div>
                           <button
                             onClick={async () => {
                               setBusyId('checkout');
                               try {
-                                const res = await workerFetch('/api/orders/virtual-number', accessToken, { method: 'POST', body: JSON.stringify({ countryCode: currentCountry.code, serviceId: currentService.id }) });
+                                const res = await workerFetch('/api/orders/virtual-number', accessToken, { method: 'POST', body: JSON.stringify({ countryCode: currentCountry.code, serviceId: currentService.id, operator: activeOperatorQuote?.operator, expectedPriceGhs: activeOperatorQuote?.priceGhs }) });
                                 await loadCustomerData(user.id, accessToken);
                                 notify(`Order ${res.order.reference} created.`);
                                 go('orders');
                               } catch (e) { notify(e.message || 'Unable to place order.'); } finally { setBusyId(null); }
                             }}
-                            disabled={busyId === 'checkout'}
-                            className="w-full py-3.5 rounded-xl bg-[#1E6BFF] text-white font-bold text-sm qm-electric-shadow"
+                            disabled={busyId === 'checkout' || !activeOperatorQuote}
+                            className="w-full py-3.5 rounded-xl bg-[#1E6BFF] disabled:opacity-40 text-white font-bold text-sm qm-electric-shadow"
                           >
                             {busyId === 'checkout' ? 'Submitting...' : 'Place Order'}
                           </button>
