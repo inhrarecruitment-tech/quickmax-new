@@ -188,17 +188,40 @@ async function getQuotes(countryCode, env) {
     const entries = getPriceEntries(data, country, service);
     if (!entries.length) continue;
 
-    const cheapest = Math.min(...entries.map((x) => x.cost));
-    const available = entries.reduce((sum, x) => sum + x.count, 0);
+    const operatorMap = new Map();
 
-    const priceGhs = service === "whatsapp"
-      ? round2(cheapest * rate + 100)
-      : round2(cheapest * rate * 3);
+    for (const entry of entries) {
+      const operator = String(entry.path[entry.path.length - 1] || "").toLowerCase();
+      if (!operator) continue;
+
+      const priceGhs = service === "whatsapp"
+        ? round2(entry.cost * rate + 100)
+        : round2(entry.cost * rate * 3);
+
+      const existing = operatorMap.get(operator);
+      if (!existing || entry.cost < existing.supplierCostUsd) {
+        operatorMap.set(operator, {
+          operator,
+          supplierCostUsd: entry.cost,
+          priceGhs,
+          availableCount: entry.count,
+        });
+      } else if (existing) {
+        existing.availableCount += entry.count;
+      }
+    }
+
+    const operators = Array.from(operatorMap.values())
+      .filter((item) => item.availableCount > 0 && item.operator !== "any")
+      .sort((a, b) => a.priceGhs - b.priceGhs);
+
+    if (!operators.length) continue;
 
     quotes.push({
       serviceId: service,
-      priceGhs,
-      availableCount: available,
+      priceGhs: operators[0].priceGhs,
+      availableCount: operators.reduce((sum, item) => sum + item.availableCount, 0),
+      operators,
     });
   }
 
@@ -319,21 +342,40 @@ async function createVirtualNumber(request, env) {
 
   const countryCode = String(body.countryCode || "").toUpperCase();
   const service = String(body.serviceId || "").toLowerCase();
+  const operator = String(body.operator || "").toLowerCase();
   const country = countrySlug(countryCode);
+  const expectedPriceGhs = Number(body.expectedPriceGhs);
 
-  if (!country || !SERVICES.includes(service)) {
-    return json({ error: "Invalid country or service." }, 400);
+  if (
+    !country ||
+    !SERVICES.includes(service) ||
+    !/^[a-z0-9_-]{1,40}$/.test(operator)
+  ) {
+    return json({ error: "Select a valid country, service, and operator." }, 400);
   }
 
-  const quotes = await getQuotes(countryCode, env);
-  const quote = quotes.find((q) => q.serviceId === service);
+  if (!Number.isFinite(expectedPriceGhs) || expectedPriceGhs <= 0) {
+    return json({ error: "Please refresh the operator price before ordering." }, 400);
+  }
 
-  if (!quote || quote.availableCount < 1) {
-    return json({ error: "This service is currently unavailable." }, 400);
+  // Refresh the live operator quote immediately before reserving customer funds.
+  const quotes = await getQuotes(countryCode, env);
+  const serviceQuote = quotes.find((q) => q.serviceId === service);
+  const operatorQuote = serviceQuote?.operators?.find((item) => item.operator === operator);
+
+  if (!operatorQuote || operatorQuote.availableCount < 1) {
+    return json({ error: "This operator is currently unavailable. Choose another operator." }, 409);
+  }
+
+  if (Math.abs(operatorQuote.priceGhs - expectedPriceGhs) > 0.01) {
+    return json({
+      error: "This operator's price has changed. Please return to the marketplace and confirm the new price.",
+      currentPriceGhs: operatorQuote.priceGhs,
+    }, 409);
   }
 
   const rate = Number(env.USD_TO_GHS_RATE);
-  const priceGhs = quote.priceGhs;
+  const priceGhs = operatorQuote.priceGhs;
   const reference = `QM_${crypto.randomUUID().replaceAll("-", "")}`;
 
   const orderRows = await db(env, "rpc/create_quickmax_order", {
@@ -346,26 +388,26 @@ async function createVirtualNumber(request, env) {
       p_country: country,
       p_country_code: countryCode,
       p_country_name: countryCode,
-      p_service_name: serviceName(service),
-      p_supplier_cost_usd: null,
+      p_service_name: `${serviceName(service)} (${operator})`,
+      p_supplier_cost_usd: operatorQuote.supplierCostUsd,
       p_exchange_rate: rate,
     }),
   });
 
   const orderId = orderRows;
-
+  const maxPrice = encodeURIComponent(String(operatorQuote.supplierCostUsd));
   const buy = await fiveSim(
     env,
-    `user/buy/activation/${country}/any/${encodeURIComponent(service)}`
+    `user/buy/activation/${country}/${encodeURIComponent(operator)}/${encodeURIComponent(service)}?maxPrice=${maxPrice}`
   );
 
   if (!buy.ok) {
-    // A 5xx response may mean the supplier created an order but the
-    // response failed. Never refund automatically in that situation.
+    // A 5xx response can be ambiguous: do not refund until the supplier
+    // confirms that no activation was created.
     if (buy.status >= 500) {
       return json({
         error: "Supplier response is uncertain. Your order is being checked. Do not place another order yet.",
-        order: { id: orderId, reference },
+        order: { id: orderId, reference, operator },
       }, 202);
     }
 
@@ -381,16 +423,56 @@ async function createVirtualNumber(request, env) {
     return json({ error: "Supplier rejected the purchase. Your wallet has been refunded." }, 400);
   }
 
+  // 5SIM can return an HTTP 200 response containing a plain-text rejection.
+  // Treat a clear no-inventory response as a confirmed failure and refund it.
+  const supplierMessage = String(
+    buy.data?.message || buy.data?.error || ""
+  ).trim();
+
+  if (
+    buy.ok &&
+    /no free phones|no numbers available|no available numbers/i.test(supplierMessage)
+  ) {
+    await db(env, "rpc/fail_quickmax_purchase", {
+      method: "POST",
+      body: JSON.stringify({
+        p_order_id: orderId,
+        p_reason: "5SIM confirmed no inventory: " + supplierMessage,
+      }),
+    });
+
+    return json({
+      error: "This operator has no available numbers. Your wallet has been refunded. Please choose another operator.",
+    }, 409);
+  }
+
   const supplierId = buy.data?.id;
   const phone = buy.data?.phone;
 
-  if (!supplierId || !phone) {
+  if (!supplierId) {
+    // Without a supplier activation ID, automated status checks are impossible.
+    // Record the supplier response for support review; never guess/refund.
+    await db(
+      env,
+      `orders?id=eq.${orderId}`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          provider_status: ("REVIEW_REQUIRED: " + supplierMessage).slice(0, 250),
+          updated_at: new Date().toISOString(),
+        }),
+      }
+    );
+
     return json({
-      error: "Supplier response needs verification. Your order is pending review.",
-      order: { id: orderId, reference },
+      error: "5SIM has not returned an activation reference. Your order is held for review; please do not order again yet.",
+      order: { id: orderId, reference, operator },
     }, 202);
   }
 
+  // Persist the activation ID even if the phone number is temporarily absent.
+  // The scheduled checker can then reconcile the supplier order safely.
   await db(
     env,
     `orders?id=eq.${orderId}`,
@@ -399,7 +481,10 @@ async function createVirtualNumber(request, env) {
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         supplier_reference: String(supplierId),
-        phone_number: phone,
+        phone_number: phone || null,
+        supplier_cost_usd: Number.isFinite(Number(buy.data.price))
+          ? Number(buy.data.price)
+          : operatorQuote.supplierCostUsd,
         provider_status: buy.data.status || "PENDING",
         expires_at: buy.data.expires || null,
         status: "processing",
@@ -408,12 +493,20 @@ async function createVirtualNumber(request, env) {
     }
   );
 
+  if (!phone) {
+    return json({
+      error: "Your supplier activation is being checked. The phone number is not ready yet; please do not place another order.",
+      order: { id: orderId, reference, operator },
+    }, 202);
+  }
+
   return json({
     success: true,
     order: {
       id: orderId,
       reference,
       phone_number: phone,
+      operator,
       amount_ghs: priceGhs,
       status: "processing",
     },
