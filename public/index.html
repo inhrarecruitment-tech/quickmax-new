@@ -421,7 +421,6 @@
         finally { setAdminLoading(false); }
       };
 
-      const submitWalletAdjustment = async (e) => {
       const loadAdminPrices = async () => {
         const result = await workerFetch("/api/admin/prices", accessToken);
         setAdminPriceOverrides(result.overrides || []);
@@ -449,6 +448,7 @@
         } finally { setPriceBusy(false); }
       };
 
+      const submitWalletAdjustment = async (e) => {
         e.preventDefault();
         setWalletAdjustMessage("");
         if (!walletTargetId) { setWalletAdjustMessage("Choose a customer first."); return; }
