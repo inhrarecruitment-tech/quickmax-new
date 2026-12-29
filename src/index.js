@@ -1011,6 +1011,9 @@ async function recoverPaystackDeposit(request, env) {
 }
 
 async function initializePayment(request, env) {
+  if (!env.PAYSTACK_SECRET_KEY) {
+    return json({ error: "Online payments are temporarily unavailable. Please contact support." }, 503);
+  }
   const user = await getUser(request, env);
   const body = await request.json();
 
@@ -1052,9 +1055,15 @@ async function initializePayment(request, env) {
 
   const result = await response.json();
 
-  if (!response.ok || !result.status) {
+  if (
+    !response.ok ||
+    !result.status ||
+    result.data?.reference !== reference ||
+    typeof result.data?.authorization_url !== "string" ||
+    !result.data.authorization_url.startsWith("https://")
+  ) {
     return json({
-      error: result.message || "Payment initialization failed.",
+      error: result.message || "Payment initialization could not be validated. Please try again.",
     }, 502);
   }
 
@@ -1066,6 +1075,9 @@ async function initializePayment(request, env) {
 }
 
 async function verifyPayment(reference, user, env) {
+  if (!env.PAYSTACK_SECRET_KEY) {
+    return json({ error: "Online payments are temporarily unavailable. Please contact support." }, 503);
+  }
   if (!/^QM_[a-f0-9]{32}$/i.test(reference)) {
     return json({ error: "Invalid payment reference." }, 400);
   }
@@ -1079,7 +1091,7 @@ async function verifyPayment(reference, user, env) {
 
   const result = await response.json();
 
-  if (!response.ok || !result.status || result.data.status !== "success") {
+  if (!response.ok || !result.status || result.data?.status !== "success") {
     return json({ error: "Payment has not been confirmed." }, 400);
   }
 
