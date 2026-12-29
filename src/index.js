@@ -409,6 +409,102 @@ async function sendOwnerPushNotification(env, payload) {
   }));
 }
 
+
+async function sendCustomerPush(env, userIds, payload) {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !userIds.length) return { accepted: 0, failed: 0 };
+  const ids = userIds.map(id => encodeURIComponent(id)).join(",");
+  const subs = await db(env, "quickmax_push_subscriptions?user_id=in.(" + ids + ")&select=id,user_id,endpoint,p256dh,auth");
+  let accepted = 0, failed = 0;
+  await Promise.all((subs || []).map(async sub => {
+    try {
+      const response = await sendWebPush(sub, payload, env);
+      if (response.status === 404 || response.status === 410) {
+        await db(env, "quickmax_push_subscriptions?id=eq." + encodeURIComponent(sub.id), { method: "DELETE" });
+        failed++;
+      } else if (response.ok) accepted++;
+      else { failed++; console.error("Customer push provider returned", response.status); }
+    } catch (error) { failed++; console.error("Customer push failed:", error.message); }
+  }));
+  return { accepted, failed, subscriptions: (subs || []).length };
+}
+async function adminSendCustomerMessage(request, env) {
+  const owner = await getAdminUser(request, env);
+  let body;
+  try { body = await request.json(); } catch { throw new Error("Invalid message request."); }
+  const title = String(body.title || "").trim().slice(0, 90);
+  const message = String(body.message || "").trim().slice(0, 500);
+  const target = String(body.target || "");
+  const customerId = String(body.customerId || "");
+  const channel = String(body.channel || "push");
+  if (!title || !message) throw new Error("Enter a title and message.");
+  if (!["all", "individual"].includes(target)) throw new Error("Choose all customers or one customer.");
+  if (!["push", "email", "both"].includes(channel)) throw new Error("Choose a valid delivery channel.");
+  if (target === "individual" && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(customerId)) throw new Error("Select a valid customer.");
+  if (channel !== "push" && !env.RESEND_API_KEY) throw new Error("Customer email is unavailable until RESEND_API_KEY is configured.");
+  if (channel !== "push" && !env.RESEND_FROM_EMAIL) throw new Error("Set a verified RESEND_FROM_EMAIL before sending customer emails.");
+  let users = [];
+  if (target === "individual") {
+    const response = await fetch(env.SUPABASE_URL + "/auth/v1/admin/users/" + encodeURIComponent(customerId), {
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY }
+    });
+    const data = await response.json();
+    if (!response.ok || !data.id || data.id === QUICKMAX_OWNER_USER_ID) throw new Error("Customer account not found.");
+    users = [data];
+  } else {
+    for (let page = 1; page <= 100; page++) {
+      const response = await fetch(env.SUPABASE_URL + "/auth/v1/admin/users?page=" + page + "&per_page=100", {
+        headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY }
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error("Unable to load customer accounts.");
+      const batch = (data.users || []).filter(u => u.id !== QUICKMAX_OWNER_USER_ID);
+      users.push(...batch);
+      if ((data.users || []).length < 100) break;
+    }
+  }
+  const userIds = users.map(u => u.id);
+  let push = { accepted: 0, failed: 0, subscriptions: 0 };
+  let email = { accepted: 0, failed: 0 };
+  if (channel === "push" || channel === "both") {
+    push = await sendCustomerPush(env, userIds, { title, body: message, url: "/", tag: "quickmax-owner-message-" + Date.now() });
+  }
+  if (channel === "email" || channel === "both") {
+    const recipients = users.filter(u => u.email);
+    for (const u of recipients) {
+      try {
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from: env.RESEND_FROM_EMAIL,
+            to: [u.email],
+            subject: "QuickMax: " + title,
+            html: "<div style=\"font-family:Arial,sans-serif;line-height:1.6;color:#172033\"><h2>" + title.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])) + "</h2><p>" + message.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])) + "</p><p>QuickMax Customer Support</p></div>"
+          })
+        });
+        if (response.ok) email.accepted++; else email.failed++;
+      } catch (_) { email.failed++; }
+    }
+  }
+  const log = await db(env, "quickmax_notification_logs", {
+    method: "POST", headers: { Prefer: "return=representation" },
+    body: JSON.stringify({
+      actor_user_id: owner.id, target_type: target,
+      target_user_id: target === "individual" ? customerId : null,
+      channel, title, message, recipient_count: users.length,
+      push_accepted: push.accepted || 0, push_failed: push.failed || 0,
+      email_accepted: email.accepted || 0, email_failed: email.failed || 0
+    })
+  });
+  return json({ success: true, recipients: users.length, push, email, log: log?.[0] || null,
+    note: "Accepted means the provider accepted the request; it does not confirm the customer saw it." });
+}
+async function getAdminCustomerMessages(request, env) {
+  await getAdminUser(request, env);
+  const logs = await db(env, "quickmax_notification_logs?select=*&order=created_at.desc&limit=50");
+  return json({ success: true, messages: logs || [] });
+}
+
 async function createMomoDeposit(request, env) {
   const user = await getUser(request, env);
   let body;
@@ -1373,6 +1469,13 @@ export default {
       }
       if (url.pathname === "/api/admin/momo-deposits/approve" && request.method === "POST") {
         return await approveMomoDeposit(request, env);
+      }
+
+      if (url.pathname === "/api/admin/messages" && request.method === "GET") {
+        return await getAdminCustomerMessages(request, env);
+      }
+      if (url.pathname === "/api/admin/messages" && request.method === "POST") {
+        return await adminSendCustomerMessage(request, env);
       }
 
       if (url.pathname === "/api/admin/customers/search" && request.method === "GET") {
