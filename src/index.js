@@ -247,6 +247,25 @@ async function adjustCustomerWallet(request, env) {
 }
 
 
+
+async function notifyOwnerNewMomoDeposit(env, deposit, payment, user) {
+  const apiKey = String(env.RESEND_API_KEY || "").trim();
+  if (!apiKey) return;
+  const amount = "GH₵ " + Number(payment.claimed_amount || 0).toFixed(2);
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>New QuickMax MoMo receipt</h2><p>A customer has submitted a payment receipt that requires manual review.</p><p><b>Claimed amount:</b> ${amount}<br><b>Network:</b> ${String(payment.network || deposit.network || "").toUpperCase()}<br><b>Customer:</b> ${String(user.email || "Signed-in customer")}<br><b>Request ID:</b> ${String(deposit.id)}</p><p>Sign in to QuickMax Master Admin to inspect the receipt and verify the actual incoming transfer. Do not approve based on the screenshot alone.</p><p><a href="https://quickmax-new.inhra-recruitment.workers.dev">Open QuickMax</a></p></div>`;
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: env.RESEND_FROM_EMAIL || "QuickMax Alerts <onboarding@resend.dev>",
+      to: ["inhra.recruitment@gmail.com"],
+      subject: "QuickMax: New MoMo deposit receipt submitted",
+      html
+    })
+  });
+  if (!response.ok) throw new Error("Email notification provider rejected the request: " + (await response.text()).slice(0,300));
+}
+
 async function createMomoDeposit(request, env) {
   const user = await getUser(request, env);
   let body;
@@ -313,6 +332,11 @@ async function createMomoDeposit(request, env) {
       method: "DELETE", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY }
     }).catch(() => {});
     throw error;
+  }
+  try {
+    await notifyOwnerNewMomoDeposit(env, deposit, { claimed_amount: claimedAmount, network }, user);
+  } catch (notificationError) {
+    console.error("QuickMax owner email notification failed:", notificationError.message);
   }
   return json({ success: true, requestId: deposit.id, message: "Receipt submitted. Please allow up to 5 minutes for review." });
 }
