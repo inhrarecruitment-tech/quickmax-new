@@ -427,6 +427,31 @@ async function sendCustomerPush(env, userIds, payload) {
   }));
   return { accepted, failed, subscriptions: (subs || []).length };
 }
+
+async function notifyQuickMaxCustomer(env, userId, title, message, tag) {
+  try {
+    const push = await sendCustomerPush(env, [userId], { title, body: message, url: "/", tag: tag || "quickmax-account-update" });
+    let emailAccepted = 0, emailFailed = 0;
+    if (env.RESEND_API_KEY && env.RESEND_FROM_EMAIL) {
+      try {
+        const response = await fetch(env.SUPABASE_URL + "/auth/v1/admin/users/" + encodeURIComponent(userId), {
+          headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY }
+        });
+        const customer = await response.json();
+        if (response.ok && customer.email) {
+          const safe = value => String(value).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+          const sent = await fetch("https://api.resend.com/emails", {
+            method: "POST", headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+            body: JSON.stringify({ from: env.RESEND_FROM_EMAIL, to: [customer.email], subject: "QuickMax: " + title, html: "<div style=\"font-family:Arial,sans-serif;line-height:1.6;color:#172033\"><h2>" + safe(title) + "</h2><p>" + safe(message) + "</p><p>QuickMax Customer Support</p></div>" })
+          });
+          if (sent.ok) emailAccepted++; else emailFailed++;
+        }
+      } catch (_) { emailFailed++; }
+    }
+    console.log("QuickMax customer notification result", { userId, pushAccepted: push.accepted, pushFailed: push.failed, emailAccepted, emailFailed });
+  } catch (error) { console.error("QuickMax customer notification failed:", error.message); }
+}
+
 async function adminSendCustomerMessage(request, env) {
   const owner = await getAdminUser(request, env);
   let body;
@@ -626,6 +651,7 @@ async function reviewMomoPayment(request, env) {
       method: "PATCH", body: JSON.stringify({ verified_amount: total, status: nextStatus, updated_at: new Date().toISOString() })
     });
   }
+  if (status === "rejected") await notifyQuickMaxCustomer(env, payment.user_id, "Deposit receipt rejected", "Your submitted receipt was rejected. Please open QuickMax and contact support if you believe this is incorrect.", "quickmax-deposit-rejected");
   return json({ success: true, payment: updated?.[0] || null, verifiedTotal: total });
 }
 
@@ -639,6 +665,8 @@ async function approveMomoDeposit(request, env) {
     method: "POST",
     body: JSON.stringify({ p_request_id: requestId, p_actor_user_id: owner.id, p_admin_note: String(body.note || "").slice(0, 500) })
   });
+  const requestRows = await db(env, "quickmax_deposit_requests?id=eq." + encodeURIComponent(requestId) + "&select=user_id&limit=1");
+  if (requestRows?.[0]?.user_id) await notifyQuickMaxCustomer(env, requestRows[0].user_id, "Deposit approved", "Your QuickMax deposit has been approved and your wallet has been credited.", "quickmax-deposit-approved");
   return json({ success: true, result });
 }
 
@@ -1290,7 +1318,7 @@ async function refreshSupplierOrder(order, env) {
   const code = sms.find((item) => item?.code)?.code || null;
   const status = String(data.status || "").toUpperCase();
 
-  if (code) {
+  if (code && !order.sms_code) {
     await db(
       env,
       `orders?id=eq.${order.id}`,
@@ -1306,6 +1334,7 @@ async function refreshSupplierOrder(order, env) {
       }
     );
 
+    await notifyQuickMaxCustomer(env, order.user_id, "Virtual number ready", "Your QuickMax virtual number order has received an SMS code. Open My Orders to view it securely.", "quickmax-order-completed");
     return;
   }
 
