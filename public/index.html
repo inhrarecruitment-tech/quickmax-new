@@ -551,7 +551,7 @@
       const [busyId, setBusyId] = useState(null);
       const [orderClock, setOrderClock] = useState(Date.now());
       const [activeOrder, setActiveOrder] = useState(null);
-      useEffect(() => { const timer = setInterval(() => setOrderClock(Date.now()), 1000); return () => clearInterval(timer); }, []);
+      useEffect(() => { if (page !== 'orders' && page !== 'order-waiting') return; setOrderClock(Date.now()); const timer = setInterval(() => setOrderClock(Date.now()), 1000); return () => clearInterval(timer); }, [page]);
       useEffect(() => {
         if (page !== 'order-waiting' || !activeOrder?.id || !accessToken) return;
         let stopped = false;
