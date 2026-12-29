@@ -537,6 +537,21 @@
         setDataLoading(true);
 
         try {
+          // Verify a Paystack return before loading optional dashboard sections.
+          // This ensures an unrelated dashboard/RLS query cannot block wallet credit.
+          const ref = new URLSearchParams(window.location.search).get('reference');
+          if (ref && token && hasWorker) {
+            const ver = await workerFetch(
+              `/api/payments/paystack/verify?reference=${encodeURIComponent(ref)}`,
+              token
+            );
+            if (typeof ver.balanceGhs === 'number') {
+              setBalanceGhs(ver.balanceGhs);
+            }
+            notify(`Deposit verified (${ref}).`);
+            window.history.replaceState({}, '', window.location.pathname);
+          }
+
           const [wRes, oRes, tRes, kRes] = await Promise.all([
             supabaseClient.from('wallets')
               .select('balance')
@@ -566,48 +581,10 @@
           if (oRes.error) throw oRes.error;
           if (tRes.error) throw tRes.error;
 
-          if (wRes.data) {
-            setBalanceGhs(Number(wRes.data.balance || 0));
-          }
-
+          if (wRes.data) setBalanceGhs(Number(wRes.data.balance || 0));
           if (Array.isArray(oRes.data)) setOrders(oRes.data);
           if (Array.isArray(tRes.data)) setTxns(tRes.data);
           if (Array.isArray(kRes.data)) setTickets(kRes.data);
-
-          const ref = new URLSearchParams(window.location.search).get('reference');
-
-          if (ref && token && hasWorker) {
-            const ver = await workerFetch(
-              `/api/payments/paystack/verify?reference=${encodeURIComponent(ref)}`,
-              token
-            );
-
-            if (typeof ver.balanceGhs === 'number') {
-              setBalanceGhs(ver.balanceGhs);
-            }
-
-            notify(`Deposit verified (${ref}).`);
-            window.history.replaceState({}, '', window.location.pathname);
-
-            const fresh = await supabaseClient
-              .from('wallets')
-              .select('balance')
-              .eq('user_id', uid)
-              .maybeSingle();
-
-            if (fresh.data) {
-              setBalanceGhs(Number(fresh.data.balance || 0));
-            }
-
-            const transactions = await supabaseClient
-              .from('wallet_transactions')
-              .select('*')
-              .eq('user_id', uid)
-              .order('created_at', { ascending: false })
-              .limit(50);
-
-            if (transactions.data) setTxns(transactions.data);
-          }
         } catch (e) {
           notify(e.message || 'Unable to sync customer data.');
         } finally {
