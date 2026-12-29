@@ -764,7 +764,9 @@
         setKnownAdminMomoIds(currentIds);
       }, [adminMomoRequests, page]);
       const submitMomoReceipt = async (e, requestId = '', requestAmountOverride = null, networkOverride = '') => {
-        e.preventDefault(); setMomoError(''); setMomoMessage('');
+        e.preventDefault();
+        if (momoBusy) return;
+        setMomoError(''); setMomoMessage('');
         if (!momoReceipt) { setMomoError('Choose your MoMo payment screenshot first.'); return; }
         const requestAmount = Number(requestAmountOverride ?? momoAmount), sentAmount = Number(momoClaimedAmount);
         if (!Number.isFinite(requestAmount) || requestAmount < 5 || !Number.isFinite(sentAmount) || sentAmount <= 0) { setMomoError('Enter a valid deposit amount and amount sent.'); return; }
