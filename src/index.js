@@ -116,6 +116,41 @@ async function getAdminUser(request, env) {
 }
 
 async function getAdminOverview(request, env) {
+async function getAdminPrices(request, env) {
+  await getAdminUser(request, env);
+  const rows = await db(env, "qm2_price_overrides?select=country_code,service_id,operator,price_ghs,updated_at&order=country_code.asc,service_id.asc,operator.asc");
+  return json({ success: true, overrides: rows || [] });
+}
+
+async function saveAdminPrice(request, env) {
+  const owner = await getAdminUser(request, env);
+  let body;
+  try { body = await request.json(); } catch { throw new Error("Invalid request body."); }
+  const countryCode = String(body.countryCode || "").trim().toUpperCase();
+  const serviceId = String(body.serviceId || "").trim().toLowerCase();
+  const operator = String(body.operator || "").trim().toLowerCase();
+  const priceGhs = Number(body.priceGhs);
+  if (!countrySlug(countryCode)) throw new Error("Choose a supported country.");
+  if (!SERVICES.includes(serviceId)) throw new Error("Choose a supported service.");
+  if (!/^[a-z0-9_-]{1,40}$/.test(operator) || operator === "any") throw new Error("Choose a valid operator.");
+  if (!Number.isFinite(priceGhs) || priceGhs <= 0 || priceGhs > 100000 || Math.round(priceGhs * 100) !== priceGhs * 100) {
+    throw new Error("Enter a price from GH₵0.01 to GH₵100,000 with up to 2 decimal places.");
+  }
+  const rows = await db(env, "qm2_price_overrides?on_conflict=country_code,service_id,operator", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+    body: JSON.stringify({
+      country_code: countryCode,
+      service_id: serviceId,
+      operator,
+      price_ghs: round2(priceGhs),
+      updated_by: owner.id,
+      updated_at: new Date().toISOString()
+    })
+  });
+  return json({ success: true, override: rows?.[0] || null });
+}
+
   await getAdminUser(request, env);
   const tables = ["orders", "wallets", "wallet_transactions", "support_tickets"];
   const results = await Promise.all(tables.map(async (table) => {
@@ -273,6 +308,11 @@ async function getQuotes(countryCode, env) {
     throw new Error("QuickMax exchange rate is not configured.");
   }
 
+  const overrideRows = await db(env, "qm2_price_overrides?select=country_code,service_id,operator,price_ghs&country_code=eq." + encodeURIComponent(countryCode)).catch(() => []);
+  const overrideMap = new Map((overrideRows || []).map((row) => [
+    String(row.service_id).toLowerCase() + "|" + String(row.operator).toLowerCase(),
+    Number(row.price_ghs)
+  ]));
   const quotes = [];
 
   for (const service of SERVICES) {
@@ -289,12 +329,14 @@ async function getQuotes(countryCode, env) {
         ? round2(entry.cost * rate + 100)
         : round2(entry.cost * rate * 3);
 
+      const manualPrice = overrideMap.get(service + "|" + operator);
+      const finalPriceGhs = Number.isFinite(manualPrice) && manualPrice > 0 ? round2(manualPrice) : priceGhs;
       const existing = operatorMap.get(operator);
       if (!existing || entry.cost < existing.supplierCostUsd) {
         operatorMap.set(operator, {
           operator,
           supplierCostUsd: entry.cost,
-          priceGhs,
+          priceGhs: finalPriceGhs,
           availableCount: entry.count,
         });
       } else if (existing) {
@@ -781,6 +823,14 @@ export default {
 
       if (url.pathname === "/api/admin/wallet-adjust" && request.method === "POST") {
         return await adjustCustomerWallet(request, env);
+      }
+
+      if (url.pathname === "/api/admin/prices" && request.method === "GET") {
+        return await getAdminPrices(request, env);
+      }
+
+      if (url.pathname === "/api/admin/prices" && request.method === "POST") {
+        return await saveAdminPrice(request, env);
       }
 
       if (url.pathname === "/api/admin/overview" && request.method === "GET") {
