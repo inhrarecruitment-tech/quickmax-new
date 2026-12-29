@@ -387,6 +387,9 @@
       const [txnFilter, setTxnFilter] = useState('all');
       const [setName, setSetName] = useState('');
       const [setPass, setSetPass] = useState('');
+      const [setPassConfirm, setSetPassConfirm] = useState('');
+      const [profileBusy, setProfileBusy] = useState(false);
+      const [passwordBusy, setPasswordBusy] = useState(false);
       const [openFaq, setOpenFaq] = useState(0);
       const [menuOpen, setMenuOpen] = useState(false);
       const [notifOpen, setNotifOpen] = useState(false);
@@ -429,6 +432,8 @@
       const [priceBusy, setPriceBusy] = useState(false);
       const [priceMessage, setPriceMessage] = useState("");
 
+
+      useEffect(() => { if (user) setName(user.user_metadata?.full_name || user.user_metadata?.name || ''); }, [user?.id, user?.user_metadata?.full_name, user?.user_metadata?.name]);
 
       const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
       const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1710,16 +1715,17 @@
                           <button type="button" onClick={enableCustomerBrowserAlerts} className="px-4 py-3 rounded-xl bg-[#1E6BFF] text-xs font-bold">{customerPushActive ? "Notifications enabled" : "Enable phone notifications"}</button>
                           <p className="text-[10px] text-slate-500">You can disable notifications later in your browser or phone settings. Availability depends on browser and device settings.</p>
                         </section>
-                        <form onSubmit={async (e) => { e.preventDefault(); if (!supabaseClient) return; const { error } = await supabaseClient.auth.updateUser({ data: { full_name: setName.trim() } }); notify(error ? error.message : 'Profile updated.'); }} className="qm-glass-card rounded-2xl p-6 space-y-3">
-                          <h2 className="font-bold">Personal Info</h2>
-                          <input value={setName} onChange={(e) => setSetName(e.target.value)} placeholder="Full Name" className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
-                          <input disabled value={user?.email || ''} className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811]/60 border border-white/10 text-slate-400" />
-                          <button type="submit" className="px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Save Profile</button>
+                        <form onSubmit={async (e) => { e.preventDefault(); if (!supabaseClient || !setName.trim()) { notify('Enter your full name first.'); return; } setProfileBusy(true); try { const { error } = await supabaseClient.auth.updateUser({ data: { full_name: setName.trim() } }); if (error) throw error; setUser(current => current ? {...current,user_metadata:{...(current.user_metadata||{}),full_name:setName.trim()}} : current); notify('Profile updated successfully.'); } catch(error) { notify(error.message || 'Unable to update profile.'); } finally { setProfileBusy(false); } }} className="qm-glass-card rounded-2xl p-6 space-y-3">
+                          <h2 className="font-bold">Personal Info</h2><p className="text-xs text-slate-400">Your name is used on your QuickMax customer profile.</p>
+                          <label className="block text-[10px] font-bold text-slate-400">FULL NAME</label><input value={setName} onChange={(e) => setSetName(e.target.value)} placeholder="Enter your full name" required maxLength={80} className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
+                          <label className="block text-[10px] font-bold text-slate-400">ACCOUNT EMAIL</label><input disabled value={user?.email || ''} className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811]/60 border border-white/10 text-slate-400" /><p className="text-[10px] text-slate-500">{user?.email_confirmed_at ? 'Email address verified' : 'Email verification may still be required for some account actions.'}</p>
+                          <button type="submit" disabled={profileBusy} className="px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold disabled:opacity-50">{profileBusy?'Saving…':'Save Profile'}</button>
                         </form>
-                        <form onSubmit={async (e) => { e.preventDefault(); if (!supabaseClient || setPass.length < 8) { notify('Minimum 8 characters.'); return; } const { error } = await supabaseClient.auth.updateUser({ password: setPass }); if (!error) setSetPass(''); notify(error ? error.message : 'Password updated.'); }} className="qm-glass-card rounded-2xl p-6 space-y-3">
-                          <h2 className="font-bold">Change Password</h2>
-                          <input type="password" value={setPass} onChange={(e) => setSetPass(e.target.value)} placeholder="New password (8+ chars)" className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
-                          <button type="submit" className="px-4 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold">Update Password</button>
+                        <form onSubmit={async (e) => { e.preventDefault(); if (!supabaseClient || setPass.length < 8) { notify('Use a password with at least 8 characters.'); return; } if (setPass !== setPassConfirm) { notify('The new passwords do not match.'); return; } setPasswordBusy(true); try { const { error } = await supabaseClient.auth.updateUser({ password: setPass }); if (error) throw error; setSetPass(''); setSetPassConfirm(''); notify('Password updated successfully.'); } catch(error) { notify(error.message || 'Unable to update password.'); } finally { setPasswordBusy(false); } }} className="qm-glass-card rounded-2xl p-6 space-y-3">
+                          <h2 className="font-bold">Change Password</h2><p className="text-xs text-slate-400">Choose a strong password you do not use on other websites.</p>
+                          <label className="block text-[10px] font-bold text-slate-400">NEW PASSWORD</label><input type="password" autoComplete="new-password" minLength={8} value={setPass} onChange={(e) => setSetPass(e.target.value)} placeholder="At least 8 characters" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
+                          <label className="block text-[10px] font-bold text-slate-400">CONFIRM NEW PASSWORD</label><input type="password" autoComplete="new-password" minLength={8} value={setPassConfirm} onChange={(e) => setSetPassConfirm(e.target.value)} placeholder="Enter the new password again" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
+                          <button type="submit" disabled={passwordBusy} className="px-4 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold disabled:opacity-50">{passwordBusy?'Updating…':'Update Password'}</button>
                         </form>
                         </div>
                       </div>
