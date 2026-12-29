@@ -734,7 +734,7 @@
               .maybeSingle(),
 
             supabaseClient.from('orders')
-              .select('*')
+              .select('id,user_id,order_type,service,country,phone_number,amount,currency,status,created_at,updated_at,reference,country_code,country_name,service_name,sms_code,provider_status,expires_at,refunded_at')
               .eq('user_id', uid)
               .order('created_at', { ascending: false })
               .limit(50),
@@ -1563,7 +1563,7 @@
                         <p className="text-sm text-slate-300">Email: <a href="mailto:Inhra.recruitment@gmail.com" className="text-[#60A5FA] font-bold">Inhra.recruitment@gmail.com</a><br />WhatsApp: <a href="https://wa.me/16146989575" target="_blank" rel="noreferrer" className="text-[#60A5FA] font-bold">+16146989575</a></p>
                         <div className="space-y-2">{FAQS.map(([q, a]) => <div key={q} className="p-3 rounded-xl bg-[#050811] border border-white/10 text-xs"><div className="font-bold">{q}</div><div className="text-slate-400 mt-1">{a}</div></div>)}</div>
                       </div>
-                      <form onSubmit={async (e) => { e.preventDefault(); setSupErr(''); if (!supabaseClient || !user) { setSupErr('Sign in with an active Supabase connection to submit tickets here, or contact Email/WhatsApp directly.'); return; } setSupBusy(true); try { const ref = `QM-SUP-${Math.floor(1000 + Math.random() * 9000)}`; const { error } = await supabaseClient.from('support_tickets').insert({ user_id: user.id, reference: ref, category: supCat, subject: supSubj.trim(), message: supMsg.trim(), status: 'Open' }); if (error) throw error; setSupSubj(''); setSupMsg(''); await loadCustomerData(user.id, accessToken); notify(`Ticket ${ref} submitted.`); } catch (err) { setSupErr(err.message); } finally { setSupBusy(false); } }} className="lg:col-span-6 qm-glass-card rounded-2xl p-6 space-y-3 h-fit">
+                      <form onSubmit={async (e) => { e.preventDefault(); setSupErr(''); if (!supabaseClient || !user) { setSupErr('Sign in with an active Supabase connection to submit tickets here, or contact Email/WhatsApp directly.'); return; } setSupBusy(true); try { const { error } = await supabaseClient.from('support_tickets').insert({ user_id: user.id, subject: `${supCat}: ${supSubj.trim()}`, message: supMsg.trim() }); if (error) throw error; setSupSubj(''); setSupMsg(''); await loadCustomerData(user.id, accessToken); notify('Support ticket submitted successfully.'); } catch (err) { setSupErr(err.message); } finally { setSupBusy(false); } }} className="lg:col-span-6 qm-glass-card rounded-2xl p-6 space-y-3 h-fit">
                         <h2 className="font-extrabold text-lg">Submit Support Ticket</h2>
                         {supErr && <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-200">{supErr}</div>}
                         <select value={supCat} onChange={(e) => setSupCat(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10"><option>Virtual Numbers</option><option>Wallet &amp; Deposits</option><option>Account &amp; Security</option><option>Data &amp; Airtime</option></select>
