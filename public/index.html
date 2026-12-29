@@ -807,6 +807,14 @@
           if (Array.isArray(oRes.data)) setOrders(oRes.data);
           if (Array.isArray(tRes.data)) setTxns(tRes.data);
           if (Array.isArray(kRes.data)) setTickets(kRes.data);
+          if (token && hasWorker) {
+            try {
+              const notificationResult = await workerFetch('/api/notifications', token);
+              setNotifs((notificationResult.notifications || []).map(item => ({ ...item, read: false })));
+            } catch (notificationError) {
+              console.warn('QuickMax website notifications could not be loaded:', notificationError.message);
+            }
+          }
         } catch (e) {
           notify(e.message || 'Unable to sync customer data.');
         } finally {
@@ -1155,8 +1163,8 @@
                             </button>
                             {notifOpen && (
                               <div className="absolute right-0 mt-2 w-72 qm-glass-card rounded-2xl p-3.5 z-50 space-y-2">
-                                <div className="flex justify-between text-xs font-bold"><span>Notifications</span><button onClick={() => setNotifs((p) => p.map((n) => ({ ...n, read: true })))} className="text-[#60A5FA]">Mark read</button></div>
-                                {notifs.length === 0 ? <p className="text-xs text-slate-400">No notifications yet.</p> : notifs.map((n) => <div key={n.id} className="p-2 rounded-lg bg-white/5 text-xs">{n.title}</div>)}
+                                <div className="flex justify-between items-center text-xs font-bold"><span>Website notifications</span><div className="flex gap-2"><button onClick={async () => { if (!accessToken) return; try { const r = await workerFetch('/api/notifications', accessToken); setNotifs((r.notifications || []).map(item => ({ ...item, read: false }))); } catch (e) { notify(e.message); } }} className="text-slate-400">Refresh</button><button onClick={() => setNotifs((p) => p.map((n) => ({ ...n, read: true })))} className="text-[#60A5FA]">Mark read</button></div></div>
+                                {!user ? <p className="text-xs text-slate-400">Sign in to view your service notifications.</p> : notifs.length === 0 ? <p className="text-xs text-slate-400">No notifications yet.</p> : <div className="max-h-80 overflow-y-auto space-y-2">{notifs.map((n) => <div key={n.id} className={`p-3 rounded-xl border text-xs ${n.read ? 'bg-white/[.03] border-white/5 opacity-70' : 'bg-blue-500/10 border-blue-400/20'}`}><div className="font-bold text-white">{n.title}</div><p className="text-slate-300 mt-1 whitespace-pre-wrap">{n.message}</p><div className="text-[10px] text-slate-500 mt-2">{n.created_at ? new Date(n.created_at).toLocaleString() : 'QuickMax update'}</div></div>)}</div>}
                               </div>
                             )}
                           </div>
