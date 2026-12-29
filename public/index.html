@@ -442,15 +442,15 @@
         catch (e) { setAdminError(e.message || 'Unable to load manual MoMo deposits.'); }
         finally { setAdminMomoBusy(false); }
       };
-      const submitMomoReceipt = async (e, requestId = '') => {
+      const submitMomoReceipt = async (e, requestId = '', requestAmountOverride = null, networkOverride = '') => {
         e.preventDefault(); setMomoError(''); setMomoMessage('');
         if (!momoReceipt) { setMomoError('Choose your MoMo payment screenshot first.'); return; }
-        const requestAmount = Number(momoAmount), sentAmount = Number(momoClaimedAmount);
+        const requestAmount = Number(requestAmountOverride ?? momoAmount), sentAmount = Number(momoClaimedAmount);
         if (!Number.isFinite(requestAmount) || requestAmount < 5 || !Number.isFinite(sentAmount) || sentAmount <= 0) { setMomoError('Enter a valid deposit amount and amount sent.'); return; }
         setMomoBusy(true);
         try {
           const imageData = await new Promise((resolve,reject)=>{ const reader=new FileReader(); reader.onload=()=>resolve(String(reader.result||'')); reader.onerror=()=>reject(new Error('Unable to read screenshot.')); reader.readAsDataURL(momoReceipt); });
-          const result = await workerFetch('/api/deposits/momo', accessToken, { method:'POST', body:JSON.stringify({amount:requestAmount,claimedAmount:sentAmount,network:momoNetwork,imageData,requestId}) });
+          const result = await workerFetch('/api/deposits/momo', accessToken, { method:'POST', body:JSON.stringify({amount:requestAmount,claimedAmount:sentAmount,network:networkOverride || momoNetwork,imageData,requestId}) });
           setMomoMessage(result.message || 'Receipt submitted. Please allow up to 5 minutes for review.');
           setMomoReceipt(null); e.target.reset(); await loadMyMomoDeposits(); notify('MoMo receipt submitted for review.');
         } catch (err) { setMomoError(err.message || 'Unable to submit receipt.'); }
@@ -1317,7 +1317,7 @@
                             </form>
                             <div className="border-t border-white/10 pt-4"><div className="flex justify-between items-center"><h3 className="font-bold text-sm">Your MoMo requests</h3><button type="button" onClick={loadMyMomoDeposits} className="text-xs text-blue-300 font-bold">Refresh</button></div>
                               {momoRequests.length?momoRequests.map(req=><div key={req.id} className="mt-3 rounded-xl bg-[#071020] border border-white/10 p-3 text-xs space-y-2"><div className="flex justify-between gap-2"><b>GH₵ {Number(req.requested_amount).toFixed(2)}</b><span className="uppercase text-blue-300 font-bold">{req.status.replaceAll('_',' ')}</span></div><div className="text-slate-400">Verified GH₵ {Number(req.verified_amount||0).toFixed(2)} · Outstanding GH₵ {Math.max(0,Number(req.requested_amount)-Number(req.verified_amount||0)).toFixed(2)}</div>{req.payments?.map(p=><div key={p.id} className="border-t border-white/10 pt-2 text-slate-400">Receipt GH₵ {Number(p.claimed_amount).toFixed(2)} · {p.status}{p.admin_note?' · '+p.admin_note:''}</div>)}
-                                {['awaiting_payment','pending_review','underpaid'].includes(req.status)&&<form onSubmit={e=>{setMomoAmount(String(req.requested_amount));submitMomoReceipt(e,req.id);}} className="space-y-2"><input type="number" min="0.01" step="0.01" value={momoClaimedAmount} onChange={e=>setMomoClaimedAmount(e.target.value)} placeholder="Additional amount sent" className="w-full rounded-lg bg-[#050811] border border-white/10 px-3 py-2"/><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setMomoReceipt(e.target.files?.[0]||null)} className="w-full text-[10px]"/><button type="submit" disabled={momoBusy} className="px-3 py-2 rounded-lg bg-blue-600 font-bold">Add another receipt</button></form>}
+                                {['awaiting_payment','pending_review','underpaid'].includes(req.status)&&<form onSubmit={e=>submitMomoReceipt(e,req.id,req.requested_amount,req.network)} className="space-y-2"><input type="number" min="0.01" step="0.01" value={momoClaimedAmount} onChange={e=>setMomoClaimedAmount(e.target.value)} placeholder="Additional amount sent" className="w-full rounded-lg bg-[#050811] border border-white/10 px-3 py-2"/><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setMomoReceipt(e.target.files?.[0]||null)} className="w-full text-[10px]"/><button type="submit" disabled={momoBusy} className="px-3 py-2 rounded-lg bg-blue-600 font-bold">Add another receipt</button></form>}
                               </div>):<p className="text-xs text-slate-500 mt-3">No manual MoMo requests yet.</p>}
                             </div>
                           </section>
