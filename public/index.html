@@ -680,16 +680,21 @@
       };
 
 
-      const navItems = [
-        ...(user?.email?.toLowerCase() === 'inhra.recruitment@gmail.com' ? [{ key: 'admin', label: 'Admin Dashboard', icon: 'settings' }] : []),
-        { key: 'dashboard', label: 'Dashboard', icon: 'dash' },
-        { key: 'services', label: 'Virtual Numbers', icon: 'globe' },
-        { key: 'orders', label: 'My Orders', icon: 'orders' },
-        { key: 'wallet', label: 'Wallet', icon: 'wallet' },
-        { key: 'data-airtime', label: 'Data & Airtime', badge: 'SOON', icon: 'phone' },
-        { key: 'support', label: 'Support', icon: 'support' },
-        { key: 'settings', label: 'Settings', icon: 'settings' },
-      ];
+      const navItems = page === 'admin'
+        ? [
+            { key: 'admin', label: 'Master Control', icon: 'settings' },
+            { key: 'dashboard', label: 'Customer View', icon: 'dash' },
+          ]
+        : [
+            ...(user?.email?.toLowerCase() === 'inhra.recruitment@gmail.com' ? [{ key: 'admin', label: 'Master Admin', icon: 'settings' }] : []),
+            { key: 'dashboard', label: 'Dashboard', icon: 'dash' },
+            { key: 'services', label: 'Virtual Numbers', icon: 'globe' },
+            { key: 'orders', label: 'My Orders', icon: 'orders' },
+            { key: 'wallet', label: 'Wallet', icon: 'wallet' },
+            { key: 'data-airtime', label: 'Data & Airtime', badge: 'SOON', icon: 'phone' },
+            { key: 'support', label: 'Support', icon: 'support' },
+            { key: 'settings', label: 'Settings', icon: 'settings' },
+          ];
 
       const filteredCountries = useMemo(() => COUNTRIES.filter((c) => (c.name.toLowerCase().includes(search.toLowerCase()) || c.dial.includes(search)) && (region === 'All' || c.region === region)), [search, region]);
       const filteredServices = useMemo(() => SERVICES.filter((s) => s.name.toLowerCase().includes(srvSearch.toLowerCase()) && (srvCat === 'All' || s.cat === srvCat)), [srvSearch, srvCat]);
@@ -841,36 +846,63 @@
                   )}
 
                   {page === 'admin' && (
-                    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-                      <div className="qm-glass-card rounded-2xl p-6 flex flex-wrap items-center justify-between gap-3">
-                        <div><div className="text-xs uppercase tracking-widest text-[#60A5FA] font-extrabold">Owner access</div><h1 className="text-2xl sm:text-3xl font-extrabold mt-1">QuickMax Admin Dashboard</h1><p className="text-xs text-slate-400 mt-1">Signed in as {user?.email}. Read-only monitoring.</p></div>
-                        <button onClick={loadAdminData} disabled={adminLoading} className="px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold disabled:opacity-50">{adminLoading ? 'Refreshing…' : 'Refresh data'}</button>
-                      </div>
-                      {adminError && <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">{adminError}</div>}
-                      {adminLoading && !adminData && <div className="qm-glass-card rounded-xl p-6 text-sm text-slate-300">Loading secure admin data…</div>}
-                      {adminData && <>
-                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                          {[['Customers',adminData.customers?.length],['Orders',Array.isArray(adminData.orders)?adminData.orders.length:'Unavailable'],['Wallet records',Array.isArray(adminData.wallets)?adminData.wallets.length:'Unavailable'],['Support tickets',Array.isArray(adminData.support_tickets)?adminData.support_tickets.length:'Unavailable']].map(([label,value])=><div key={label} className="qm-glass-card rounded-2xl p-4"><div className="text-xs text-slate-400">{label} · latest 100</div><div className="text-2xl font-extrabold mt-2">{value ?? 0}</div></div>)}
+                    <div className="min-h-full bg-[#050A16]">
+                      <div className="relative overflow-hidden border-b border-blue-400/15 bg-[radial-gradient(ellipse_at_top_right,_rgba(30,107,255,0.22),_transparent_42%),linear-gradient(135deg,#08152B,#07101F_58%,#050A16)]">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-10">
+                          <div className="flex flex-wrap items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-300/25 flex items-center justify-center text-blue-300"><Icon name="settings" className="w-6 h-6"/></div>
+                              <div><div className="text-[10px] uppercase tracking-[.24em] text-blue-300 font-extrabold">QuickMax • Private workspace</div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">Master Admin Center</h1></div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-[10px] font-bold text-emerald-300"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> OWNER SESSION</span>
+                              <button onClick={loadAdminData} disabled={adminLoading} className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-extrabold shadow-lg shadow-blue-950/40 disabled:opacity-50">{adminLoading ? 'Refreshing…' : '↻ Refresh data'}</button>
+                            </div>
+                          </div>
+                          <div className="mt-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                            <div><p className="text-sm text-slate-300">Platform operations, customer accounts and financial controls.</p><p className="text-[11px] text-slate-500 mt-1">Authenticated owner: {user?.email}</p></div>
+                            <div className="text-[10px] text-slate-500 font-mono">SECURE ADMIN WORKSPACE / QM-01</div>
+                          </div>
                         </div>
-                        {adminData.customersError && <p className="text-xs text-amber-300">Customer list: {adminData.customersError}</p>}
-                        <section className="qm-glass-card rounded-2xl p-5 space-y-4">
-                          <div><div className="text-xs uppercase tracking-widest text-[#60A5FA] font-extrabold">Owner only</div><h2 className="text-lg font-extrabold mt-1">Customer wallet control</h2><p className="text-xs text-slate-400 mt-1">Credit or deduct a customer's wallet. Every adjustment requires a reason and is recorded in the private audit log.</p></div>
-                          <form onSubmit={submitWalletAdjustment} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <label className="text-xs text-slate-300 space-y-1 sm:col-span-2"><span>Customer account</span>
-                              <select value={walletTargetId} onChange={(e)=>setWalletTargetId(e.target.value)} required className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm">
-                                <option value="">Select customer</option>
-                                {(adminData.customers || []).filter((customer)=>customer.id !== '9d0e18fd-68fb-4e32-bdcd-41d6dfacea32').map((customer)=><option key={customer.id} value={customer.id}>{customer.email} · {(adminData.wallets || []).find((wallet)=>wallet.user_id===customer.id) ? 'GH₵ '+Number((adminData.wallets || []).find((wallet)=>wallet.user_id===customer.id).balance || 0).toFixed(2) : 'Wallet not found'}</option>)}
-                              </select>
-                            </label>
-                            <label className="text-xs text-slate-300 space-y-1"><span>Action</span><select value={walletAdjustDirection} onChange={(e)=>setWalletAdjustDirection(e.target.value)} className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm"><option value="credit">Add funds (credit)</option><option value="debit">Deduct funds (debit)</option></select></label>
-                            <label className="text-xs text-slate-300 space-y-1"><span>Amount (GH₵)</span><input type="number" min="0.01" step="0.01" value={walletAdjustAmount} onChange={(e)=>setWalletAdjustAmount(e.target.value)} required placeholder="e.g. 50.00" className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm"/></label>
-                            <label className="text-xs text-slate-300 space-y-1 sm:col-span-2"><span>Reason / note</span><input value={walletAdjustReason} onChange={(e)=>setWalletAdjustReason(e.target.value)} required minLength={5} maxLength={500} placeholder="Explain why this wallet is being adjusted" className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm"/></label>
-                            <div className="sm:col-span-2 flex flex-wrap items-center gap-3"><button type="submit" disabled={walletAdjustBusy || !adminData.customers?.length} className="px-5 py-3 rounded-xl bg-[#1E6BFF] text-sm font-extrabold disabled:opacity-50">{walletAdjustBusy ? 'Processing…' : walletAdjustDirection === 'credit' ? 'Add funds' : 'Deduct funds'}</button>{walletAdjustMessage && <p className="text-xs text-slate-300">{walletAdjustMessage}</p>}</div>
-                          </form>
-                        </section>
-                        {['customers','orders','wallets','wallet_transactions','support_tickets'].map((key)=><section key={key} className="qm-glass-card rounded-2xl p-4 overflow-x-auto"><h2 className="font-extrabold capitalize mb-3">{key.replaceAll('_',' ')}</h2>{Array.isArray(adminData[key]) && adminData[key].length ? <table className="w-full text-left text-xs min-w-[520px]"><thead className="text-slate-400"><tr>{Object.keys(adminData[key][0]).slice(0,6).map(k=><th key={k} className="p-2">{k}</th>)}</tr></thead><tbody>{adminData[key].slice(0,15).map((row,i)=><tr key={row.id || i} className="border-t border-white/10">{Object.keys(adminData[key][0]).slice(0,6).map(k=><td key={k} className="p-2 max-w-[180px] truncate">{typeof row[k] === 'object' ? JSON.stringify(row[k]) : String(row[k] ?? '—')}</td>)}</tr>)}</tbody></table> : <p className="text-xs text-slate-400">{adminData[key]?._error || 'No records returned.'}</p>}</section>)}
-                        <p className="text-[11px] text-slate-500">{adminData.note} Wallet adjustments are owner-only and audited. Refunds and price editing are not enabled yet.</p>
-                      </>}
+                      </div>
+                      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+                        {adminError && <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">{adminError}</div>}
+                        {adminLoading && !adminData && <div className="rounded-2xl border border-white/10 bg-[#0A1427] p-8 text-sm text-slate-300">Loading secure owner data…</div>}
+                        {adminData && <>
+                          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                            {[
+                              {label:'Registered customers',value:adminData.customers?.length ?? 0,sub:'Latest 100 accounts',icon:'users'},
+                              {label:'Orders monitored',value:Array.isArray(adminData.orders)?adminData.orders.length:'—',sub:'Latest 100 records',icon:'orders'},
+                              {label:'Wallet accounts',value:Array.isArray(adminData.wallets)?adminData.wallets.length:'—',sub:'Latest 100 records',icon:'wallet'},
+                              {label:'Support requests',value:Array.isArray(adminData.support_tickets)?adminData.support_tickets.length:'—',sub:'Latest 100 tickets',icon:'support'}
+                            ].map((item)=><div key={item.label} className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#101F3A] to-[#091326] p-4 sm:p-5"><div className="absolute -right-5 -top-5 w-20 h-20 rounded-full bg-blue-500/10 blur-xl"></div><div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-slate-400">{item.label}</span><span className="text-blue-300"><Icon name={item.icon} className="w-4 h-4"/></span></div><div className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3">{item.value}</div><div className="text-[10px] text-slate-500 mt-1">{item.sub}</div></div>)}
+                          </div>
+                          {adminData.customersError && <p className="text-xs text-amber-300 rounded-xl bg-amber-500/10 border border-amber-400/20 p-3">Customer list warning: {adminData.customersError}</p>}
+                          <div className="rounded-2xl border border-blue-400/20 bg-[#0B1730] p-4 sm:p-5">
+                            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                              <div><div className="text-[10px] uppercase tracking-[.2em] text-blue-300 font-extrabold">Financial operations</div><h2 className="text-lg sm:text-xl font-extrabold mt-1">Customer wallet management</h2><p className="text-xs text-slate-400 mt-1">Owner-authorized balance adjustments with mandatory audit reasons.</p></div>
+                              <span className="text-[10px] rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1.5 text-emerald-300 font-bold">AUDIT LOGGED</span>
+                            </div>
+                            <form onSubmit={submitWalletAdjustment} className="rounded-xl border border-white/10 bg-[#071020] p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <label className="text-xs text-slate-300 space-y-1.5 sm:col-span-2"><span className="font-bold">Select customer account</span>
+                                <select value={walletTargetId} onChange={(e)=>setWalletTargetId(e.target.value)} required className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm text-white">
+                                  <option value="">Choose a customer account</option>
+                                  {(adminData.customers || []).filter((customer)=>customer.id !== '9d0e18fd-68fb-4e32-bdcd-41d6dfacea32').map((customer)=><option key={customer.id} value={customer.id}>{customer.email} · {(adminData.wallets || []).find((wallet)=>wallet.user_id===customer.id) ? 'GH₵ '+Number((adminData.wallets || []).find((wallet)=>wallet.user_id===customer.id).balance || 0).toFixed(2) : 'Wallet not found'}</option>)}
+                                </select>
+                              </label>
+                              <label className="text-xs text-slate-300 space-y-1.5"><span className="font-bold">Adjustment type</span><select value={walletAdjustDirection} onChange={(e)=>setWalletAdjustDirection(e.target.value)} className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm text-white"><option value="credit">Credit — add funds</option><option value="debit">Debit — deduct funds</option></select></label>
+                              <label className="text-xs text-slate-300 space-y-1.5"><span className="font-bold">Amount (GH₵)</span><input type="number" min="0.01" step="0.01" value={walletAdjustAmount} onChange={(e)=>setWalletAdjustAmount(e.target.value)} required placeholder="0.00" className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm text-white"/></label>
+                              <label className="text-xs text-slate-300 space-y-1.5 sm:col-span-2"><span className="font-bold">Reason / transaction note</span><input value={walletAdjustReason} onChange={(e)=>setWalletAdjustReason(e.target.value)} required minLength={5} maxLength={500} placeholder="Enter the reason for this adjustment" className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm text-white"/></label>
+                              <div className="sm:col-span-2 flex flex-wrap items-center gap-3 pt-1"><button type="submit" disabled={walletAdjustBusy || !adminData.customers?.length} className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-extrabold shadow-lg shadow-blue-950/40 disabled:opacity-50">{walletAdjustBusy ? 'Processing…' : walletAdjustDirection === 'credit' ? '+ Add customer funds' : '− Deduct customer funds'}</button>{walletAdjustMessage && <p className="text-xs text-slate-300">{walletAdjustMessage}</p>}</div>
+                            </form>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="text-[10px] uppercase tracking-[.2em] text-blue-300 font-extrabold">Platform records</div><h2 className="text-lg font-extrabold mt-1">Operations overview</h2></div><span className="text-[10px] text-slate-500">Read-only data views</span></div>
+                          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                            {['customers','orders','wallets','wallet_transactions','support_tickets'].map((key)=><section key={key} className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#101C32] to-[#080F1D] p-4 sm:p-5 overflow-hidden"><div className="flex items-center justify-between gap-2 mb-3"><h3 className="font-extrabold text-sm capitalize">{key.replaceAll('_',' ')}</h3><span className="text-[10px] text-slate-500">{Array.isArray(adminData[key]) ? adminData[key].length : 0} records</span></div>{Array.isArray(adminData[key]) && adminData[key].length ? <div className="overflow-x-auto"><table className="w-full text-left text-xs min-w-[440px]"><thead className="text-[10px] uppercase tracking-wider text-slate-500"><tr>{Object.keys(adminData[key][0]).slice(0,6).map(k=><th key={k} className="p-2 font-bold">{k.replaceAll('_',' ')}</th>)}</tr></thead><tbody>{adminData[key].slice(0,15).map((row,i)=><tr key={row.id || i} className="border-t border-white/[0.07] hover:bg-white/[0.025]">{Object.keys(adminData[key][0]).slice(0,6).map(k=><td key={k} className="p-2.5 text-slate-300 max-w-[180px] truncate">{typeof row[k] === 'object' ? JSON.stringify(row[k]) : String(row[k] ?? '—')}</td>)}</tr>)}</tbody></table></div> : <p className="text-xs text-slate-500 py-4">{adminData[key]?._error || 'No records returned.'}</p>}</section>)}
+                          </div>
+                          <p className="text-[10px] text-slate-500 border-t border-white/10 pt-4">{adminData.note} • Wallet adjustments are restricted to the verified owner and recorded in the private audit log. Price editing and refund controls are not enabled yet.</p>
+                        </>}
+                      </div>
                     </div>
                   )}
 
@@ -1198,11 +1230,18 @@
             </div>
           )}
 
-          <nav className="lg:hidden fixed bottom-0 inset-x-0 qm-glass border-t border-white/10 grid grid-cols-5 h-16 z-40 pb-safe">
-            {[['home', 'Home'], ['dashboard', 'Dash'], ['marketplace', 'Numbers'], ['orders', 'Orders'], ['wallet', 'Wallet']].map(([k, l]) => (
-              <button key={k} onClick={() => go(k)} className={`text-[11px] font-bold ${page === k ? 'text-[#60A5FA]' : 'text-slate-400'}`}>{l}</button>
-            ))}
-          </nav>
+          {page === 'admin' ? (
+            <nav className="lg:hidden fixed bottom-0 inset-x-0 qm-glass border-t border-white/10 grid grid-cols-2 h-16 z-40 pb-safe">
+              <button onClick={() => go('admin')} className="text-xs font-extrabold text-blue-300">⚙ Master Admin</button>
+              <button onClick={() => go('dashboard')} className="text-xs font-bold text-slate-400">Customer View</button>
+            </nav>
+          ) : (
+            <nav className="lg:hidden fixed bottom-0 inset-x-0 qm-glass border-t border-white/10 grid grid-cols-5 h-16 z-40 pb-safe">
+              {[['home', 'Home'], ['dashboard', 'Dash'], ['marketplace', 'Numbers'], ['orders', 'Orders'], ['wallet', 'Wallet']].map(([k, l]) => (
+                <button key={k} onClick={() => go(k)} className={`text-[11px] font-bold ${page === k ? 'text-[#60A5FA]' : 'text-slate-400'}`}>{l}</button>
+              ))}
+            </nav>
+          )}
 
           {toast && <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 qm-glass-card px-4 py-3 rounded-xl text-xs font-semibold">{toast}</div>}
         </div>
