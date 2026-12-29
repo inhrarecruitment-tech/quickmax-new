@@ -1348,6 +1348,7 @@ async function refreshSupplierOrder(order, env) {
         p_provider_confirmed: true,
       }),
     });
+    await notifyQuickMaxCustomer(env, order.user_id, "Order refunded", "Your QuickMax order was cancelled or timed out by the supplier. The refund has been processed to your wallet.", "quickmax-order-refunded");
 
     return;
   }
@@ -1366,6 +1367,7 @@ async function refreshSupplierOrder(order, env) {
         }),
       }
     );
+    if (order.status !== "completed") await notifyQuickMaxCustomer(env, order.user_id, "Order completed", "Your QuickMax virtual number order is complete. Open My Orders to view its status.", "quickmax-order-completed");
 
     return;
   }
@@ -1435,6 +1437,7 @@ async function cancelOrder(orderId, user, env) {
       p_provider_confirmed: true,
     }),
   });
+  await notifyQuickMaxCustomer(env, order.user_id, "Order refunded", "Your QuickMax order was cancelled and the refund has been processed to your wallet.", "quickmax-order-refunded");
 
   return json({ success: true, message: "Order cancelled and wallet refunded." });
 }
