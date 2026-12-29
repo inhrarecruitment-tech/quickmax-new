@@ -1385,92 +1385,149 @@ async function refreshSupplierOrder(order, env) {
     }
   );
 }
-async function cancelOrder(orderId, user, env) {
+async function requestSupplierCancellation(order, env) {
+  if (!order.supplier_reference) return;
+  try {
+    const result = await fiveSim(
+      env,
+      `user/cancel/${encodeURIComponent(order.supplier_reference)}`
+    );
+    const providerStatus = result.ok
+      ? String(result.data?.status || "CANCEL_REQUESTED").toUpperCase()
+      : "CANCEL_REQUEST_ERROR";
+    await db(env, `orders?id=eq.${encodeURIComponent(order.id)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        provider_status: providerStatus,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+  } catch (error) {
+    console.error("QuickMax supplier cancellation follow-up failed:", error?.message || "unknown");
+    await db(env, `orders?id=eq.${encodeURIComponent(order.id)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        provider_status: "CANCEL_REQUEST_ERROR",
+        updated_at: new Date().toISOString(),
+      }),
+    }).catch(() => {});
+  }
+}
+
+async function cancelOrder(orderId, user, env, ctx) {
   const rows = await db(
     env,
     `orders?id=eq.${encodeURIComponent(orderId)}&user_id=eq.${user.id}&select=*`
   );
-
   const order = rows?.[0];
   if (!order) return json({ error: "Order not found." }, 404);
-
   if (order.refunded_at) {
-    return json({ success: true, message: "This order has already been refunded." });
+    return json({ success: true, alreadyRefunded: true, message: "This order has already been refunded." });
   }
-
-  if (!order.supplier_reference) {
-    return json({
-      error: "Supplier order confirmation is pending. No refund has been issued yet.",
-    }, 409);
-  }
-
   if (order.sms_code) {
-    return json({ error: "This order has already received an SMS code." }, 409);
+    return json({ error: "A verification code has arrived. This order is no longer eligible for a refund." }, 409);
+  }
+  if (!order.supplier_reference) {
+    return json({ error: "The supplier number is not confirmed yet. Please refresh this order shortly." }, 409);
   }
 
-  const result = await fiveSim(
-    env,
-    `user/cancel/${encodeURIComponent(order.supplier_reference)}`
-  );
-
-  if (!result.ok) {
-    return json({
-      error: "5SIM has not confirmed cancellation. Your order remains pending and no refund has been issued.",
-    }, 409);
+  const createdAt = Date.parse(order.created_at || "");
+  if (!Number.isFinite(createdAt)) {
+    return json({ error: "Order time could not be verified. Please contact QuickMax support." }, 409);
+  }
+  const ageMs = Date.now() - createdAt;
+  if (ageMs < 90_000) {
+    const secondsLeft = Math.ceil((90_000 - ageMs) / 1000);
+    return json({ error: `You can cancel this order in ${secondsLeft} seconds.`, secondsRemaining: secondsLeft }, 409);
   }
 
-  const status = String(result.data?.status || "").toUpperCase();
-
-  if (status !== "CANCELED" && status !== "TIMEOUT") {
-    return json({
-      error: "Supplier cancellation is not confirmed. No refund has been issued.",
-      providerStatus: status,
-    }, 409);
-  }
-
+  // The database locks the order and credits the wallet exactly once before
+  // the supplier API is contacted. A supplier rejection does not reverse credit.
   await db(env, "rpc/refund_quickmax_order", {
     method: "POST",
     body: JSON.stringify({
       p_order_id: order.id,
-      p_provider_status: status,
-      p_provider_confirmed: true,
+      p_provider_status: "CUSTOMER_CANCEL_REQUESTED",
+      p_provider_confirmed: false,
     }),
   });
 
-  // Confirm the database recorded the refund before notifying the customer.
   const updatedRows = await db(
     env,
     `orders?id=eq.${encodeURIComponent(order.id)}&user_id=eq.${user.id}&select=refunded_at,status`
   );
   if (!updatedRows?.[0]?.refunded_at) {
-    return json({
-      error: "The supplier confirmed cancellation, but the wallet refund is still being processed. Please refresh this order shortly.",
-    }, 202);
+    return json({ error: "The refund could not be confirmed. Please refresh your wallet before trying again." }, 409);
   }
 
-  await notifyQuickMaxCustomer(env, order.user_id, "Order refunded", "Your QuickMax order was cancelled and the refund has been credited to your wallet.", "quickmax-order-refunded");
+  // Return the wallet credit immediately; supplier cancellation continues in
+  // the Worker's background task and is tracked separately.
+  if (ctx?.waitUntil) ctx.waitUntil(requestSupplierCancellation(order, env));
+  else await requestSupplierCancellation(order, env);
 
-  return json({ success: true, message: "Order cancelled. Your wallet refund has been credited." });
+  await notifyQuickMaxCustomer(
+    env, order.user_id, "Refund credited to your wallet",
+    "Your QuickMax wallet has been refunded. Supplier cancellation is being finalized separately.",
+    "quickmax-order-refunded"
+  ).catch(() => {});
+
+  return json({
+    success: true,
+    refunded: true,
+    message: "Refund credited to your wallet immediately. Supplier cancellation is being finalized.",
+  });
 }
 
 async function scheduledRefunds(env) {
-  // Include legacy false-completed rows so they can be reconciled with 5SIM.
   const orders = await db(
     env,
-    "orders?status=in.(pending,processing,completed)&supplier_reference=not.is.null&sms_code=is.null&refunded_at=is.null&select=*&limit=50"
+    "orders?status=in.(pending,processing,completed)&supplier_reference=not.is.null&sms_code=is.null&refunded_at=is.null&select=*&limit=100"
   );
 
   for (const order of orders || []) {
     try {
+      const createdAt = Date.parse(order.created_at || "");
+      const ageMs = Number.isFinite(createdAt) ? Date.now() - createdAt : 0;
+
+      if (ageMs >= 10 * 60 * 1000) {
+        // Automatic ten-minute refund. The RPC is row-locked and idempotent.
+        await db(env, "rpc/refund_quickmax_order", {
+          method: "POST",
+          body: JSON.stringify({
+            p_order_id: order.id,
+            p_provider_status: "AUTO_CANCEL_10_MIN",
+            p_provider_confirmed: false,
+          }),
+        });
+
+        const updatedRows = await db(
+          env,
+          `orders?id=eq.${encodeURIComponent(order.id)}&select=refunded_at`
+        );
+        if (updatedRows?.[0]?.refunded_at) {
+          await requestSupplierCancellation(order, env);
+          await notifyQuickMaxCustomer(
+            env, order.user_id, "Automatic refund credited",
+            "Your order reached the ten-minute limit without an SMS code. Your wallet has been refunded.",
+            "quickmax-order-refunded"
+          ).catch(() => {});
+        }
+        continue;
+      }
+
       await refreshSupplierOrder(order, env);
-    } catch {
-      // A supplier/API error is never proof that an activation was cancelled.
+    } catch (error) {
+      // Supplier/API failures never establish a delivered code or successful
+      // cancellation. Keep the order for the next scheduled reconciliation.
+      console.error("QuickMax scheduled order check failed:", error?.message || "unknown");
     }
   }
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     try {
@@ -1618,7 +1675,7 @@ export default {
 
       if (cancelMatch && request.method === "POST") {
         const user = await getUser(request, env);
-        return await cancelOrder(cancelMatch[1], user, env);
+        return await cancelOrder(cancelMatch[1], user, env, ctx);
       }
 
       if (url.pathname.startsWith("/api/")) {
