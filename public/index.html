@@ -153,6 +153,168 @@
     main[data-page="wallet"] input,main[data-page="wallet"] select,main[data-page="settings"] input,main[data-page="support"] textarea,main[data-page="support"] input,main[data-page="support"] select{background:#081326;border-color:rgba(148,163,184,.2)}
     @media(max-width:640px){.qm-page-hero{border-radius:20px}.qm-order-card{padding:14px}.qm-orders-page .qm-page-hero .grid{gap:7px}.qm-orders-page .qm-page-hero .grid>div{padding:10px}}
 
+
+    /* Stage 1: TrueSMS-inspired QuickMax marketplace presentation.
+       CSS-only: existing React state, routes, quote loading and order APIs remain unchanged. */
+    main[data-page="services"] {
+      background:
+        radial-gradient(ellipse at 50% -12%,rgba(37,99,235,.13),transparent 42rem),
+        #070d19;
+    }
+    main[data-page="services"] > div {
+      max-width: 1380px;
+      padding-top: clamp(22px,3vw,42px);
+      padding-bottom: 48px;
+      gap: 24px;
+    }
+    main[data-page="services"] > div > .qm-navy-gradient:first-child {
+      position:relative;
+      overflow:hidden;
+      isolation:isolate;
+      padding:clamp(24px,4vw,46px);
+      border:1px solid rgba(91,151,255,.23);
+      border-radius:26px;
+      background:
+        radial-gradient(circle at 88% 16%,rgba(37,112,255,.23),transparent 18rem),
+        linear-gradient(112deg,#101f3a 0%,#0b1528 56%,#101f3a 100%);
+      box-shadow:0 24px 70px -42px rgba(30,107,255,.52),inset 0 1px rgba(255,255,255,.055);
+    }
+    main[data-page="services"] > div > .qm-navy-gradient:first-child:after {
+      content:"";
+      position:absolute;
+      z-index:-1;
+      width:250px;height:250px;
+      right:-100px;bottom:-170px;
+      border:1px solid rgba(96,165,250,.18);
+      border-radius:50%;
+      box-shadow:0 0 0 28px rgba(96,165,250,.035),0 0 0 58px rgba(96,165,250,.025);
+      pointer-events:none;
+    }
+    main[data-page="services"] > div > .qm-navy-gradient:first-child h1 {
+      max-width:760px;
+      font-size:clamp(28px,4.5vw,48px);
+      line-height:1.12;
+      letter-spacing:-.055em;
+    }
+    main[data-page="services"] > div > .qm-navy-gradient:first-child p {
+      max-width:650px;
+      color:#aabbd5;
+      line-height:1.75;
+      font-size:14px;
+    }
+    main[data-page="services"] > div > .qm-navy-gradient:first-child > div:last-child {
+      gap:8px;
+      margin-top:24px;
+    }
+    main[data-page="services"] > div > .qm-navy-gradient:first-child > div:last-child span:not(.text-slate-500) {
+      border:1px solid rgba(111,166,255,.23);
+      border-radius:9px;
+      background:rgba(30,107,255,.16);
+      color:#c9ddff;
+      padding:9px 12px;
+    }
+    main[data-page="services"] > div > .flex.flex-col.sm\\:flex-row.gap-3 {
+      padding:12px;
+      border:1px solid rgba(148,163,184,.13);
+      border-radius:18px;
+      background:rgba(12,23,42,.78);
+      box-shadow:0 14px 34px -28px rgba(0,0,0,.9);
+    }
+    main[data-page="services"] input,
+    main[data-page="services"] select {
+      min-height:50px;
+      border:1px solid rgba(130,158,201,.2)!important;
+      border-radius:12px!important;
+      background:#080f1e!important;
+      color:#edf4ff!important;
+      outline:none;
+    }
+    main[data-page="services"] input:focus,
+    main[data-page="services"] select:focus {
+      border-color:#438bff!important;
+      box-shadow:0 0 0 3px rgba(59,130,246,.13);
+    }
+    main[data-page="services"] input::placeholder {color:#71829c}
+    main[data-page="services"] select {min-width:190px;cursor:pointer}
+    main[data-page="services"] h2 {
+      color:#f4f7ff;
+      letter-spacing:-.025em;
+    }
+    main[data-page="services"] .grid.grid-cols-2.md\\:grid-cols-3.xl\\:grid-cols-4 {
+      gap:14px;
+    }
+    main[data-page="services"] .qm-glass-card {
+      position:relative;
+      min-height:178px;
+      padding:18px;
+      overflow:hidden;
+      border:1px solid rgba(126,153,194,.16)!important;
+      border-radius:17px!important;
+      background:linear-gradient(150deg,rgba(18,34,59,.96),rgba(9,17,31,.98))!important;
+      box-shadow:0 14px 32px -25px rgba(0,0,0,.9),inset 0 1px rgba(255,255,255,.035);
+      transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+    }
+    main[data-page="services"] .qm-glass-card:after {
+      content:"";
+      position:absolute;
+      width:105px;height:105px;
+      right:-58px;top:-60px;
+      border-radius:50%;
+      background:rgba(37,99,235,.09);
+      pointer-events:none;
+    }
+    main[data-page="services"] .qm-glass-card:hover {
+      transform:translateY(-3px);
+      border-color:rgba(73,145,255,.55)!important;
+      box-shadow:0 18px 38px -24px rgba(30,107,255,.28),inset 0 1px rgba(255,255,255,.05);
+    }
+    main[data-page="services"] .qm-glass-card h3 {
+      color:#f4f7ff;
+      font-size:15px;
+      letter-spacing:-.015em;
+    }
+    main[data-page="services"] .qm-glass-card p {color:#91a3bd}
+    main[data-page="services"] .qm-glass-card > div:last-child {
+      border-color:rgba(148,163,184,.13);
+    }
+    main[data-page="services"] .qm-glass-card > div:last-child span:last-child {
+      color:#80b6ff;
+    }
+    main[data-page="marketplace"] {
+      background:
+        radial-gradient(ellipse at 50% -12%,rgba(37,99,235,.12),transparent 42rem),
+        #070d19;
+    }
+    main[data-page="marketplace"] > div {padding-top:clamp(22px,3vw,42px)}
+    main[data-page="marketplace"] > div > .qm-navy-gradient:first-child {
+      border:1px solid rgba(91,151,255,.23);
+      border-radius:24px;
+      background:
+        radial-gradient(circle at 90% 8%,rgba(37,112,255,.2),transparent 17rem),
+        linear-gradient(112deg,#101f3a,#0b1528 65%,#101f3a);
+      box-shadow:0 20px 55px -38px rgba(30,107,255,.48);
+    }
+    main[data-page="marketplace"] .qm-glass-card {
+      border:1px solid rgba(126,153,194,.16)!important;
+      border-radius:16px!important;
+      background:linear-gradient(150deg,rgba(18,34,59,.96),rgba(9,17,31,.98))!important;
+    }
+    @media(max-width:640px) {
+      main[data-page="services"] > div {padding-left:14px;padding-right:14px;gap:18px}
+      main[data-page="services"] > div > .qm-navy-gradient:first-child {border-radius:20px;padding:22px 18px}
+      main[data-page="services"] > div > .flex.flex-col.sm\\:flex-row.gap-3 {padding:9px;gap:9px}
+      main[data-page="services"] select {width:100%;min-width:0}
+      main[data-page="services"] .grid.grid-cols-2.md\\:grid-cols-3.xl\\:grid-cols-4 {gap:10px}
+      main[data-page="services"] .qm-glass-card {min-height:160px;padding:13px;border-radius:14px!important}
+      main[data-page="services"] .qm-glass-card h3 {font-size:13px;margin-top:12px}
+      main[data-page="services"] .qm-glass-card > div:last-child {margin-top:12px;padding-top:10px;gap:5px}
+      main[data-page="services"] .qm-glass-card > div:last-child span:first-child {font-size:9px}
+    }
+    @media(prefers-reduced-motion:reduce) {
+      main[data-page="services"] .qm-glass-card {transition:none}
+      main[data-page="services"] .qm-glass-card:hover {transform:none}
+    }
+
   </style>
 </head>
 <body class="bg-[#050811] text-white antialiased">
