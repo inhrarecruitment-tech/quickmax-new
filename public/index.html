@@ -17,112 +17,146 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <style>
-    :root{color-scheme:dark;--qm-bg:#070d18;--qm-panel:#0d1728;--qm-panel-2:#101f35;--qm-line:rgba(148,174,211,.14);--qm-blue:#2878ff;--qm-blue-2:#63a0ff;--qm-text:#f4f7fc;--qm-muted:#91a1b8}
-    *,*:before,*:after{box-sizing:border-box}
-    html{scroll-behavior:smooth;background:var(--qm-bg)}
-    body{margin:0;min-width:320px;overflow-x:hidden;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--qm-text);background:radial-gradient(ellipse at 12% -10%,rgba(40,120,255,.17),transparent 34rem),radial-gradient(ellipse at 100% 16%,rgba(21,61,112,.16),transparent 38rem),var(--qm-bg)}
-    #root{min-height:100vh;width:100%;min-width:0}
-    input,select,textarea,button{font:inherit;max-width:100%;touch-action:manipulation}
-    input,select,textarea{font-size:16px}
-    button{cursor:pointer}
-    img,svg,video,canvas{max-width:100%}
-    ::selection{background:rgba(40,120,255,.35);color:#fff}
-    ::-webkit-scrollbar{width:8px;height:8px}
-    ::-webkit-scrollbar-thumb{background:#263b58;border-radius:20px}
-    ::-webkit-scrollbar-track{background:#091222}
-    .pb-safe{padding-bottom:env(safe-area-inset-bottom,0px)}
-    .qm-glass{background:rgba(9,18,32,.9);border:1px solid var(--qm-line);box-shadow:0 12px 34px rgba(0,0,0,.18);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-    .qm-glass-card{min-width:0;background:linear-gradient(145deg,rgba(17,32,54,.97),rgba(10,19,33,.99));border:1px solid var(--qm-line);border-radius:20px;box-shadow:0 18px 44px -30px rgba(0,0,0,.9),inset 0 1px rgba(255,255,255,.035);transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}
-    .qm-glass-card:hover{border-color:rgba(94,157,255,.32)}
-    .qm-navy-gradient,.qm-page-hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 88% 10%,rgba(40,120,255,.2),transparent 24rem),linear-gradient(125deg,#10284a 0%,#0b1a30 58%,#0a1526 100%);border:1px solid rgba(117,164,229,.2);box-shadow:0 24px 56px -38px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.05)}
-    .qm-page-hero{border-radius:24px}
-    .qm-page-hero:after{content:"";position:absolute;z-index:-1;width:230px;height:230px;right:-90px;top:-130px;border-radius:50%;background:rgba(49,132,255,.18);filter:blur(48px);pointer-events:none}
-    .qm-eyebrow{font-size:10px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;color:#8bbcff}
-    .qm-electric-shadow{box-shadow:0 12px 30px -12px rgba(40,120,255,.65)}
-    .qm-home-hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 82% 35%,rgba(40,120,255,.2),transparent 27rem),linear-gradient(125deg,#0b1b31,#081323 58%,#0b1c34);border-bottom:1px solid var(--qm-line)}
-    .qm-home-hero:before{content:"";position:absolute;z-index:-1;left:-9rem;top:-15rem;width:32rem;height:32rem;border:1px solid rgba(115,169,255,.12);border-radius:50%;box-shadow:0 0 0 38px rgba(115,169,255,.025),0 0 0 76px rgba(115,169,255,.018);pointer-events:none}
-    .qm-home-search{background:rgba(4,11,22,.86);border:1px solid rgba(129,172,235,.24);box-shadow:0 18px 44px -28px rgba(0,0,0,.9),inset 0 1px rgba(255,255,255,.05)}
-    .qm-home-search:focus-within{border-color:rgba(83,151,255,.72);box-shadow:0 0 0 3px rgba(40,120,255,.14),0 18px 44px -28px rgba(0,0,0,.9)}
-    .qm-home-preview{background:linear-gradient(145deg,rgba(18,39,69,.99),rgba(7,16,30,.99));border:1px solid rgba(133,174,235,.24);box-shadow:0 30px 70px -38px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.06)}
-    .qm-home-step{display:flex;align-items:center;gap:13px;padding:14px;border-radius:15px;background:rgba(255,255,255,.035);border:1px solid var(--qm-line)}
-    .qm-home-step-num{width:34px;height:34px;display:grid;place-items:center;flex-shrink:0;border-radius:11px;background:rgba(40,120,255,.16);border:1px solid rgba(82,151,255,.24);color:#a2c8ff;font-size:11px;font-weight:900}
-    aside.hidden.lg\\:flex{background:linear-gradient(180deg,#0b1729,#080f1b)!important;border-color:var(--qm-line)!important}
-    header.sticky{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-    main[data-page]{min-height:calc(100vh - 64px);min-width:0;background:radial-gradient(ellipse at 50% 0%,rgba(20,58,108,.1),transparent 42rem)}
-    main[data-page] input,main[data-page] select,main[data-page] textarea{background:#081426!important;border:1px solid rgba(148,177,220,.19)!important;border-radius:13px!important;color:#f5f8ff!important;min-height:46px}
-    main[data-page] input:focus,main[data-page] select:focus,main[data-page] textarea:focus{outline:none!important;border-color:#438bff!important;box-shadow:0 0 0 3px rgba(59,130,246,.14)!important}
-    main[data-page] button,body>#root button{transition:filter .16s ease,transform .16s ease,border-color .16s ease}
-    main[data-page] button:active{transform:scale(.985)}
-    main[data-page="services"] .qm-glass-card,main[data-page="marketplace"] .qm-glass-card,main[data-page="operators"] .qm-glass-card{border-radius:18px;background:linear-gradient(150deg,rgba(18,34,59,.97),rgba(9,17,31,.99))}
-    main[data-page="services"] button.qm-glass-card,main[data-page="marketplace"] button.qm-glass-card,main[data-page="operators"] button.qm-glass-card{min-height:142px;position:relative;overflow:hidden}
-    main[data-page="services"] button.qm-glass-card:hover,main[data-page="marketplace"] button.qm-glass-card:hover,main[data-page="operators"] button.qm-glass-card:hover{transform:translateY(-3px);border-color:rgba(75,145,255,.55)!important;box-shadow:0 18px 35px -24px rgba(30,107,255,.55)}
-    main[data-page="dashboard"] .qm-glass-card,main[data-page="wallet"] .qm-glass-card,main[data-page="orders"] .qm-glass-card,main[data-page="support"] .qm-glass-card,main[data-page="settings"] .qm-glass-card{border-radius:20px}
-    main[data-page="orders"] .qm-order-card{border-radius:20px;background:linear-gradient(145deg,#12233c,#0a1425);border-color:rgba(145,174,216,.16)}
-    main[data-page="orders"] .qm-order-card:hover{border-color:rgba(70,143,255,.42)}
-    main[data-page="order-waiting"] .qm-page-hero{padding-top:2rem;padding-bottom:2rem}
-    main[data-page="order-waiting"] .qm-glass-card{border-radius:22px}
-    .qm-hero-orders{background:linear-gradient(115deg,#102c55,#0b1c35 60%,#10284b)}
-    .qm-hero-wallet{background:linear-gradient(115deg,#103a72,#0b1d38 60%,#102c52)}
-    .qm-hero-settings{background:linear-gradient(115deg,#172c4a,#0b1b32 65%,#182f50)}
-    .qm-hero-support{background:linear-gradient(115deg,#123b55,#0b1d35 62%,#102e49)}
-    .qm-hero-data{background:linear-gradient(115deg,#273451,#101d34 60%,#26334d)}
-    footer{background:#080f1c!important;border-color:var(--qm-line)!important}
-    nav.fixed.bottom-0{background:rgba(7,14,26,.96)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-color:var(--qm-line)!important}
-    .qm-admin-shell{min-height:100vh;color:#eef4ff;background:radial-gradient(ellipse at 78% 0%,rgba(37,99,235,.13),transparent 34rem),linear-gradient(180deg,#080f1d,#060b15)}
-    .qm-admin-shell .qm-admin-hero{position:relative;isolation:isolate;background:linear-gradient(112deg,rgba(13,29,55,.98),rgba(8,17,34,.97) 58%,rgba(10,25,49,.95));border-bottom:1px solid rgba(125,166,235,.16)}
-    .qm-admin-shell .qm-admin-content{max-width:1440px;margin:0 auto;padding-top:28px;padding-bottom:48px}
-    .qm-admin-shell .qm-admin-stat{position:relative;overflow:hidden;min-height:124px;border:1px solid rgba(148,163,184,.14)!important;border-radius:18px!important;background:linear-gradient(145deg,rgba(20,36,62,.95),rgba(10,19,35,.99))!important;box-shadow:0 14px 34px rgba(0,0,0,.18);transition:transform .2s,border-color .2s}
-    .qm-admin-shell .qm-admin-stat:hover{transform:translateY(-2px);border-color:rgba(96,165,250,.35)!important}
-    .qm-admin-shell .qm-admin-panel{border:1px solid rgba(148,163,184,.15)!important;border-radius:20px!important;background:linear-gradient(145deg,rgba(15,29,51,.97),rgba(9,17,31,.99))!important;box-shadow:0 16px 38px rgba(0,0,0,.17)}
-    .qm-admin-shell input,.qm-admin-shell select,.qm-admin-shell textarea{min-height:44px;background:#0a1629!important;border:1px solid rgba(148,163,184,.2)!important;border-radius:11px!important;color:#f1f5f9!important}
-    .qm-admin-shell input:focus,.qm-admin-shell select:focus,.qm-admin-shell textarea:focus{outline:none;border-color:#438bff!important;box-shadow:0 0 0 3px rgba(59,130,246,.13)}
-    .qm-admin-shell table{border-collapse:separate;border-spacing:0;width:100%}
-    .qm-admin-shell thead th{background:rgba(3,9,20,.5);padding-top:13px!important;padding-bottom:13px!important}
-    .qm-admin-shell tbody tr:hover{background:rgba(59,130,246,.055)}
-    .qm-admin-shell .qm-admin-section-kicker{font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:800;color:#7db4ff}
-    .qm-admin-shell .qm-admin-section-title{font-size:clamp(17px,2vw,21px);font-weight:800;letter-spacing:-.025em;color:#f8fbff}
-    @media(max-width:640px){main[data-page]{padding-bottom:12px}.qm-home-hero{padding-top:2.4rem;padding-bottom:2.8rem}.qm-home-preview{border-radius:22px;padding:14px}.qm-page-hero{border-radius:20px}.qm-order-card{padding:14px}.qm-orders-page .qm-page-hero .grid{gap:7px}.qm-orders-page .qm-page-hero .grid>div{padding:10px}main[data-page="services"] button.qm-glass-card,main[data-page="marketplace"] button.qm-glass-card{min-height:132px}.qm-admin-shell .qm-admin-content{padding-top:20px;padding-bottom:30px}.qm-admin-shell .qm-admin-stat{min-height:112px}.qm-admin-shell .qm-admin-panel{border-radius:16px!important}}
-    @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 18% 0%, rgba(30, 107, 255, 0.14), transparent 42%),
+        radial-gradient(circle at 86% 12%, rgba(15, 35, 71, 0.55), transparent 48%),
+        #050811;
+      color: #FFFFFF;
+      overflow-x: hidden;
+    }
+    input, select, textarea { font-size: 16px; }
+    .qm-glass {
+      background: rgba(9, 22, 46, 0.74);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .qm-glass-card {
+      background: linear-gradient(160deg, rgba(15, 35, 71, 0.62) 0%, rgba(8, 17, 36, 0.88) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+    }
+    .qm-navy-gradient {
+      background: linear-gradient(135deg, #09162E 0%, #0E2247 55%, #071022 100%);
+    }
+    .qm-electric-shadow { box-shadow: 0 10px 28px -8px rgba(30, 107, 255, 0.45); }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+    /* Consistent responsive behaviour across customer and owner pages */
+    *, *::before, *::after { box-sizing: border-box; }
+    #root { min-height: 100vh; width: 100%; min-width: 0; }
+    main, section, article, form, .qm-glass-card, .qm-glass { min-width: 0; }
+    img, video, canvas, svg { max-width: 100%; }
+    button, input, select, textarea { max-width: 100%; }
+    button { touch-action: manipulation; }
+    @media (max-width: 640px) {
+      main { width: 100%; }
+      input, select, textarea { min-height: 44px; }
+      button { min-height: 40px; }
+      .qm-glass-card { overflow-wrap: anywhere; }
+    }
+
+    /* Premium owner console refresh */
+    .qm-admin-shell {
+      min-height:100vh;
+      color:#eef4ff;
+      background:
+        radial-gradient(ellipse at 78% 0%,rgba(37,99,235,.13),transparent 34rem),
+        linear-gradient(180deg,#080f1d 0%,#060b15 100%);
+    }
+    .qm-admin-shell .qm-admin-hero {
+      position:relative; isolation:isolate;
+      background:linear-gradient(112deg,rgba(13,29,55,.98),rgba(8,17,34,.96) 58%,rgba(10,25,49,.94));
+      border-bottom:1px solid rgba(125,166,235,.16);
+    }
+    .qm-admin-shell .qm-admin-hero:after {
+      content:"";position:absolute;z-index:-1;right:4%;top:-9rem;width:22rem;height:22rem;
+      border-radius:50%;background:rgba(37,99,235,.18);filter:blur(70px);pointer-events:none;
+    }
+    .qm-admin-shell .qm-admin-content {max-width:1440px;margin:0 auto;padding-top:30px;padding-bottom:48px}
+    .qm-admin-shell .qm-admin-stat {
+      position:relative;overflow:hidden;min-height:132px;
+      border:1px solid rgba(148,163,184,.14)!important;
+      border-radius:18px!important;
+      background:linear-gradient(145deg,rgba(20,36,62,.94),rgba(10,19,35,.98))!important;
+      box-shadow:0 14px 34px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.035);
+      transition:transform .2s ease,border-color .2s ease;
+    }
+    .qm-admin-shell .qm-admin-stat:hover {transform:translateY(-2px);border-color:rgba(96,165,250,.35)!important}
+    .qm-admin-shell .qm-admin-panel {
+      border:1px solid rgba(148,163,184,.15)!important;
+      border-radius:20px!important;
+      background:linear-gradient(145deg,rgba(15,29,51,.96),rgba(9,17,31,.98))!important;
+      box-shadow:0 16px 38px rgba(0,0,0,.17),inset 0 1px rgba(255,255,255,.035);
+    }
+    .qm-admin-shell .qm-admin-panel form {
+      background:rgba(3,9,20,.48)!important;
+      border:1px solid rgba(148,163,184,.13)!important;
+      border-radius:15px!important;
+    }
+    .qm-admin-shell input,.qm-admin-shell select,.qm-admin-shell textarea {
+      min-height:44px;
+      background:#0a1629!important;
+      border:1px solid rgba(148,163,184,.2)!important;
+      border-radius:11px!important;
+      color:#f1f5f9!important;
+      transition:border-color .18s ease,box-shadow .18s ease;
+    }
+    .qm-admin-shell input:focus,.qm-admin-shell select:focus,.qm-admin-shell textarea:focus {
+      outline:none;border-color:#438bff!important;box-shadow:0 0 0 3px rgba(59,130,246,.13);
+    }
+    .qm-admin-shell button[type=submit] {
+      min-height:44px;border-radius:11px!important;
+      letter-spacing:.01em;transition:transform .16s ease,filter .16s ease;
+    }
+    .qm-admin-shell button[type=submit]:not(:disabled):hover {filter:brightness(1.12);transform:translateY(-1px)}
+    .qm-admin-shell table {border-collapse:separate;border-spacing:0;width:100%}
+    .qm-admin-shell thead th {background:rgba(3,9,20,.45);padding-top:13px!important;padding-bottom:13px!important}
+    .qm-admin-shell tbody tr {transition:background .15s ease}
+    .qm-admin-shell tbody tr:hover {background:rgba(59,130,246,.055)}
+    .qm-admin-shell .qm-admin-section-kicker {font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:800;color:#7db4ff}
+    .qm-admin-shell .qm-admin-section-title {font-size:clamp(17px,2vw,21px);font-weight:800;letter-spacing:-.025em;color:#f8fbff}
+    .qm-admin-shell .qm-admin-hero h1 {letter-spacing:-.045em}
+    .qm-admin-shell .qm-admin-hero .qm-admin-subtitle {color:#a9b9d1;max-width:650px;line-height:1.7}
+    @media(max-width:640px) {
+      .qm-admin-shell .qm-admin-content {padding-top:20px;padding-bottom:30px}
+      .qm-admin-shell .qm-admin-stat {min-height:116px}
+      .qm-admin-shell .qm-admin-panel {border-radius:16px!important}
+    }
+
+    /* Modern page-specific customer experience */
+    .qm-page-hero{position:relative;isolation:isolate;overflow:hidden;border:1px solid rgba(125,166,235,.18);background:linear-gradient(118deg,rgba(13,32,63,.98),rgba(8,18,36,.96) 65%,rgba(14,43,82,.92));box-shadow:0 18px 48px -28px rgba(0,0,0,.8),inset 0 1px rgba(255,255,255,.04)}
+    .qm-page-hero:after{content:"";position:absolute;z-index:-1;width:240px;height:240px;right:-65px;top:-115px;border-radius:50%;background:rgba(37,116,255,.18);filter:blur(45px)}
+    .qm-eyebrow{font-size:10px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;color:#79b4ff}
+    main[data-page="dashboard"] .qm-glass-card{border-radius:20px}
+    main[data-page="dashboard"] .qm-glass-card:hover{border-color:rgba(96,165,250,.28)}
+    .qm-hero-orders{background:linear-gradient(115deg,#102c55 0%,#0b1c35 58%,#10284b 100%)}
+    .qm-hero-wallet{background:linear-gradient(115deg,#103a72 0%,#0b1d38 60%,#102c52 100%)}
+    .qm-hero-settings{background:linear-gradient(115deg,#172c4a 0%,#0b1b32 65%,#182f50 100%)}
+    .qm-hero-support{background:linear-gradient(115deg,#123b55 0%,#0b1d35 62%,#102e49 100%)}
+    .qm-hero-data{background:linear-gradient(115deg,#273451 0%,#101d34 60%,#26334d 100%)}
+    .qm-order-card{background:linear-gradient(145deg,rgba(16,35,65,.96),rgba(7,16,31,.98));border:1px solid rgba(148,163,184,.15);box-shadow:0 14px 34px -24px rgba(0,0,0,.85);transition:border-color .18s,transform .18s}
+    .qm-order-card:hover{border-color:rgba(96,165,250,.35);transform:translateY(-1px)}
+    .qm-wallet-page .qm-glass-card,.qm-settings-page .qm-glass-card,.qm-support-page .qm-glass-card{border-radius:20px}
+    main[data-page="services"] .qm-glass-card,main[data-page="marketplace"] .qm-glass-card,main[data-page="operators"] .qm-glass-card{transition:transform .18s,border-color .18s}
+    main[data-page="services"] .qm-glass-card:hover,main[data-page="marketplace"] .qm-glass-card:hover,main[data-page="operators"] .qm-glass-card:hover{transform:translateY(-2px);border-color:rgba(96,165,250,.32)}
+    main[data-page="wallet"] input,main[data-page="wallet"] select,main[data-page="settings"] input,main[data-page="support"] textarea,main[data-page="support"] input,main[data-page="support"] select{background:#081326;border-color:rgba(148,163,184,.2)}
+    @media(max-width:640px){.qm-page-hero{border-radius:20px}.qm-order-card{padding:14px}.qm-orders-page .qm-page-hero .grid{gap:7px}.qm-orders-page .qm-page-hero .grid>div{padding:10px}}
+
   </style>
 </head>
 <body class="bg-[#050811] text-white antialiased">
   <div id="root"></div>
-
-  <div id="qm-load-error" style="display:none;min-height:100vh;padding:32px 22px;background:#070d18;color:#fff;font-family:Arial,sans-serif">
-    <div style="max-width:560px;margin:12vh auto 0;background:#0d1728;border:1px solid #263852;border-radius:18px;padding:24px">
-      <div style="color:#60a5fa;font-weight:800;letter-spacing:2px;font-size:12px">QUICKMAX</div>
-      <h1 style="font-size:24px;margin:14px 0 8px">The page could not finish loading</h1>
-      <p id="qm-load-error-message" style="color:#cbd5e1;line-height:1.6">A required website component did not load. Check your internet connection and reload.</p>
-      <button onclick="location.reload()" style="margin-top:16px;background:#2563eb;color:white;border:0;border-radius:10px;padding:13px 18px;font-weight:700">Reload QuickMax</button>
-    </div>
-  </div>
-  <script>
-    (function(){
-      var shown=false;
-      function fail(message){
-        if(shown)return; shown=true;
-        var panel=document.getElementById('qm-load-error');
-        var detail=document.getElementById('qm-load-error-message');
-        if(panel){panel.style.display='block';}
-        if(detail){detail.textContent=message||'A required website component did not load. Please reload.';}
-      }
-      window.addEventListener('error',function(e){
-        if(e.target&&e.target.tagName==='SCRIPT') fail('A website component could not be downloaded. Check your connection, then tap Reload QuickMax.');
-        else if(e.message) fail('QuickMax encountered a page error: '+e.message);
-      },true);
-      window.addEventListener('unhandledrejection',function(e){
-        var reason=e.reason; fail('QuickMax could not complete startup: '+(reason&&reason.message?reason.message:String(reason||'unknown error')));
-      });
-      setTimeout(function(){
-        if(!window.React||!window.ReactDOM||!window.Babel) fail('A required startup library did not load. Please check your connection and tap Reload QuickMax.');
-      },12000);
-    })();
-  </script>
 
   <script type="text/babel">
     const { useState, useMemo, useEffect } = React;
@@ -135,39 +169,6 @@
   SUPABASE_ANON_KEY: 'sb_publishable_1hYDuUTQsmVeCD34WOr7ng_hnlm0tmX',
   WORKER_API_URL: 'https://quickmax-new.inhra-recruitment.workers.dev',
 };
-
-    // Load receipt OCR only when an administrator actually scans a receipt.
-    // Keeping this large optional library out of initial page startup makes the
-    // customer marketplace load faster and reduces dependence on a third-party CDN.
-    let tesseractLoadPromise = null;
-    function loadTesseract() {
-      if (window.Tesseract?.recognize) return Promise.resolve(window.Tesseract);
-      if (tesseractLoadPromise) return tesseractLoadPromise;
-      tesseractLoadPromise = new Promise((resolve, reject) => {
-        const sources = [
-          'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
-          'https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js',
-        ];
-        let index = 0;
-        const loadNext = () => {
-          if (window.Tesseract?.recognize) return resolve(window.Tesseract);
-          if (index >= sources.length) return reject(new Error('Receipt scanner could not be loaded.'));
-          const script = document.createElement('script');
-          script.src = sources[index++];
-          script.async = true;
-          script.onload = () => window.Tesseract?.recognize
-            ? resolve(window.Tesseract)
-            : loadNext();
-          script.onerror = loadNext;
-          document.head.appendChild(script);
-        };
-        loadNext();
-      }).catch(error => {
-        tesseractLoadPromise = null;
-        throw error;
-      });
-      return tesseractLoadPromise;
-    }
 
     const hasSupabase = Boolean(
       QUICKMAX_CONFIG.SUPABASE_URL &&
@@ -244,7 +245,7 @@
 
     const FAQS = [
       ['How do I create an account and sign in?', 'QuickMax is a customer-only platform using email and password authentication via Supabase. Register with your email, then sign in to access your dashboard, wallet, and orders.'],
-      ['How are GH₵ virtual number prices calculated?', 'Prices are shown in Ghana cedis and reflect current supplier availability and QuickMax pricing. You will see the total amount before confirming an order.'],
+      ['How are GH₵ virtual number prices calculated?', 'Your Cloudflare Worker calculates live selling prices from 5SIM supplier costs in USD converted to GH₵—adding +100 GH₵ for all WhatsApp variants and applying 3× markup to other services.'],
       ['How do wallet deposits work?', 'Wallet deposits are currently submitted through the manual Mobile Money process. Upload your receipt and allow the QuickMax team to verify the actual payment before your wallet is credited.'],
       ['When will MTN Ghana, Telecel, and AT Ghana go live?', 'Data and Airtime services for MTN Ghana, Telecel Ghana, and AT Ghana are marked Coming Soon until telecom supplier integration is activated.'],
       ['How do I contact QuickMax support?', 'Reach us directly at Inhra.recruitment@gmail.com or via WhatsApp at +16146989575.'],
@@ -374,7 +375,6 @@
       const [quotes, setQuotes] = useState([]);
       const [quotesLoading, setQuotesLoading] = useState(false);
       const [quotesErr, setQuotesErr] = useState('');
-      const [quotesUpdatedAt, setQuotesUpdatedAt] = useState(null);
       const [topSearch, setTopSearch] = useState('');
       const [search, setSearch] = useState('');
       const [region, setRegion] = useState('All');
@@ -384,8 +384,6 @@
       const [selService, setSelService] = useState('whatsapp');
       const [selOperator, setSelOperator] = useState('');
       const [orderFilter, setOrderFilter] = useState('all');
-      const [orderSearch, setOrderSearch] = useState('');
-      const [orderSort, setOrderSort] = useState('newest');
       const [busyId, setBusyId] = useState(null);
       const [orderClock, setOrderClock] = useState(Date.now());
       const [activeOrder, setActiveOrder] = useState(null);
@@ -445,14 +443,8 @@
       const [supMsg, setSupMsg] = useState('');
       const [supErr, setSupErr] = useState('');
       const [supBusy, setSupBusy] = useState(false);
-      const [supportFaqSearch, setSupportFaqSearch] = useState('');
-      const [txnSearch, setTxnSearch] = useState('');
-      const [txnFilter, setTxnFilter] = useState('all');
       const [setName, setSetName] = useState('');
       const [setPass, setSetPass] = useState('');
-      const [setPassConfirm, setSetPassConfirm] = useState('');
-      const [profileBusy, setProfileBusy] = useState(false);
-      const [passwordBusy, setPasswordBusy] = useState(false);
       const [openFaq, setOpenFaq] = useState(0);
       const [menuOpen, setMenuOpen] = useState(false);
       const [notifOpen, setNotifOpen] = useState(false);
@@ -495,8 +487,6 @@
       const [priceBusy, setPriceBusy] = useState(false);
       const [priceMessage, setPriceMessage] = useState("");
 
-
-      useEffect(() => { if (user) setName(user.user_metadata?.full_name || user.user_metadata?.name || ''); }, [user?.id, user?.user_metadata?.full_name, user?.user_metadata?.name]);
 
       const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
       const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -622,10 +612,10 @@
       };
       const scanMomoReceipt = async (payment) => {
         if (!payment?.screenshot_url) { notify('Receipt image is unavailable.'); return; }
+        if (!window.Tesseract?.recognize) { notify('Receipt scanner is still loading. Refresh the page and try again.'); return; }
         setAdminOcrBusy(payment.id);
         try {
-          const Tesseract = await loadTesseract();
-          const result = await Tesseract.recognize(payment.screenshot_url, 'eng');
+          const result = await window.Tesseract.recognize(payment.screenshot_url, 'eng');
           const rawText = String(result?.data?.text || '').trim();
           const compact = rawText.replace(/\s+/g, ' ');
           const txMatch = compact.match(/(?:transaction|txn|reference|receipt)\s*(?:id|no|number|#)?\s*[:#-]?\s*([A-Z0-9-]{6,})/i);
@@ -951,19 +941,12 @@
         }
         const quoteCountry = page === 'admin' ? priceCountry : selCountry;
         let stop = false;
-        const refreshQuotes = (showLoader = false) => {
-          if (showLoader) setQuotesLoading(true);
-          setQuotesErr('');
-          workerFetch(`/api/5sim/prices?country=${encodeURIComponent(quoteCountry)}`, accessToken)
-            .then((r) => { if (!stop) { setQuotes(r.quotes || []); setQuotesUpdatedAt(Date.now()); } })
-            .catch((e) => { if (!stop) setQuotesErr(e.message || 'Unable to refresh live supplier prices.'); })
-            .finally(() => { if (!stop && showLoader) setQuotesLoading(false); });
-        };
-        refreshQuotes(true);
-        const timer = window.setInterval(() => {
-          if (document.visibilityState !== 'hidden') refreshQuotes(false);
-        }, 30000);
-        return () => { stop = true; window.clearInterval(timer); };
+        setQuotesLoading(true); setQuotesErr('');
+        workerFetch(`/api/5sim/prices?country=${encodeURIComponent(quoteCountry)}`, accessToken)
+          .then((r) => { if (!stop) setQuotes(r.quotes || []); })
+          .catch((e) => { if (!stop) setQuotesErr(e.message || 'Unable to load supplier quotes.'); })
+          .finally(() => { if (!stop) setQuotesLoading(false); });
+        return () => { stop = true; };
       }, [page, selCountry, priceCountry, accessToken]);
 
       useEffect(() => {
@@ -1130,7 +1113,7 @@
         : [
             ...(user?.email?.toLowerCase() === 'inhra.recruitment@gmail.com' ? [{ key: 'admin', label: 'Master Admin', icon: 'settings' }] : []),
             { key: 'dashboard', label: 'Dashboard', icon: 'dash' },
-            { key: 'services', label: 'Buy Number', icon: 'globe' },
+            { key: 'services', label: 'Virtual Numbers', icon: 'globe' },
             { key: 'orders', label: 'My Orders', icon: 'orders' },
             { key: 'wallet', label: 'Wallet', icon: 'wallet' },
             { key: 'data-airtime', label: 'Data & Airtime', badge: 'SOON', icon: 'phone' },
@@ -1140,19 +1123,6 @@
 
       const filteredCountries = useMemo(() => COUNTRIES.filter((c) => (c.name.toLowerCase().includes(search.toLowerCase()) || c.dial.includes(search)) && (region === 'All' || c.region === region)), [search, region]);
       const filteredServices = useMemo(() => SERVICES.filter((s) => s.name.toLowerCase().includes(srvSearch.toLowerCase()) && (srvCat === 'All' || s.cat === srvCat)), [srvSearch, srvCat]);
-      const visibleOrders = useMemo(() => {
-        const q = orderSearch.trim().toLowerCase();
-        return orders.filter((o) => {
-          const statusMatch = orderFilter === 'all' || (orderFilter === 'completed' ? !!o.sms_code : orderFilter === 'refunded' ? !!o.refunded_at : o.status === orderFilter);
-          const searchText = [o.reference, o.id, o.phone_number, o.country_name, o.country_code, o.service_name, o.service, o.status].filter(Boolean).join(' ').toLowerCase();
-          return statusMatch && (!q || searchText.includes(q));
-        }).sort((a,b) => {
-          if (orderSort === 'oldest') return new Date(a.created_at || 0) - new Date(b.created_at || 0);
-          if (orderSort === 'highest') return Number(b.amount || 0) - Number(a.amount || 0);
-          if (orderSort === 'lowest') return Number(a.amount || 0) - Number(b.amount || 0);
-          return new Date(b.created_at || 0) - new Date(a.created_at || 0);
-        });
-      }, [orders, orderFilter, orderSearch, orderSort]);
       const quickResults = useMemo(() => {
         const q = topSearch.trim().toLowerCase();
         if (!q) return [];
@@ -1255,14 +1225,26 @@
                     </div>
                   </div>
                                     {menuOpen && (
-                    <div className="lg:hidden bg-[#071022] border-t border-white/10 p-3 space-y-3">
-                      <div className="grid grid-cols-2 gap-2">
-                        <button onClick={() => { setMenuOpen(false); setInstallOpen(true); }} className="p-3 rounded-xl bg-blue-500/10 border border-blue-400/20 text-blue-200 text-xs font-bold text-left"><Icon name="download" className="w-4 h-4 inline mr-2"/>Install QuickMax</button>
-                        <button onClick={() => { setMenuOpen(false); go('support'); }} className="p-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-xs font-bold text-left"><Icon name="life-buoy" className="w-4 h-4 inline mr-2"/>Help centre</button>
-                        {user && <button onClick={() => { setMenuOpen(false); go('settings'); }} className="p-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-xs font-bold text-left"><Icon name="user-round" className="w-4 h-4 inline mr-2"/>Account settings</button>}
-                        <button onClick={() => { setMenuOpen(false); go(user ? 'dashboard' : 'home'); }} className="p-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-xs font-bold text-left"><Icon name="house" className="w-4 h-4 inline mr-2"/> {user ? 'Dashboard' : 'Home'}</button>
-                      </div>
-                      {user && <button onClick={async () => { const { error } = await supabaseClient.auth.signOut(); if (error) { notify(error.message); return; } setMenuOpen(false); go('home'); notify('Signed out successfully.'); }} className="w-full p-3 rounded-xl bg-rose-500/10 border border-rose-400/15 text-rose-300 text-xs font-bold text-left"><Icon name="log-out" className="w-4 h-4 inline mr-2"/>Sign out of QuickMax</button>}
+                    <div className="lg:hidden bg-[#071022] border-t border-white/10 p-3 grid grid-cols-2 gap-2">
+                      {[['home', 'Home'], ...navItems.map((n) => [n.key, n.label])].map(([k, l]) => (
+                        <button key={k} onClick={() => go(k)} className={`p-2.5 rounded-xl text-xs font-bold text-left ${page === k ? 'bg-[#1E6BFF]' : 'bg-white/5 text-slate-300'}`}>{l}</button>
+                      ))}
+                      {user && (
+                        <button
+                          onClick={async () => {
+                            const { error } = await supabaseClient.auth.signOut();
+                            if (error) {
+                              notify(error.message);
+                              return;
+                            }
+                            go('home');
+                            notify('Signed out successfully.');
+                          }}
+                          className="col-span-2 p-3 rounded-xl bg-rose-500/15 text-rose-300 text-xs font-bold text-left"
+                        >
+                          Sign Out
+                        </button>
+                      )}
                     </div>
                   )}
                 </header>
@@ -1272,35 +1254,18 @@
                     <CustomerGate user={user} authLoading={authLoading} go={go}>
                       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
                         <div className="qm-glass-card rounded-2xl p-6 flex flex-wrap justify-between items-center gap-4">
-                          <div><span className="text-xs font-bold uppercase text-[#60A5FA]">Customer Dashboard</span><h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Welcome back, {user?.fullName?.split(' ')[0] || 'Customer'}</h1><p className="text-xs text-slate-400">{user?.email}</p></div>
+                          <div><span className="text-xs font-bold uppercase text-[#60A5FA]">Customer Dashboard</span><h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Welcome back, {user?.fullName.split(' ')[0]}</h1><p className="text-xs text-slate-400">{user?.email}</p></div>
                           <div className="flex gap-2.5">
                             <button onClick={() => user && loadCustomerData(user.id, accessToken)} className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">{dataLoading ? 'Syncing...' : 'Sync'}</button>
                             <button onClick={() => go('services')} className="px-5 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold qm-electric-shadow">Order Virtual Number &rarr;</button>
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                          <button onClick={() => go('services')} className="qm-glass-card rounded-2xl p-4 text-left hover:border-blue-400/30"><span className="text-xl">🌍</span><div className="font-extrabold text-sm mt-2">Buy a number</div><div className="text-[11px] text-slate-400 mt-1">Browse countries and services</div></button>
-                          <button onClick={() => go('wallet')} className="qm-glass-card rounded-2xl p-4 text-left hover:border-blue-400/30"><span className="text-xl">＋</span><div className="font-extrabold text-sm mt-2">Fund wallet</div><div className="text-[11px] text-slate-400 mt-1">Add funds to your balance</div></button>
-                          <button onClick={() => go('orders')} className="qm-glass-card rounded-2xl p-4 text-left hover:border-blue-400/30"><span className="text-xl">▤</span><div className="font-extrabold text-sm mt-2">My orders</div><div className="text-[11px] text-slate-400 mt-1">Track numbers and refunds</div></button>
-                          <button onClick={() => go('support')} className="qm-glass-card rounded-2xl p-4 text-left hover:border-blue-400/30"><span className="text-xl">？</span><div className="font-extrabold text-sm mt-2">Get support</div><div className="text-[11px] text-slate-400 mt-1">Help with an order</div></button>
-                        </div>
-                        {orders.filter((o) => !o.sms_code && !o.refunded_at && ['pending','processing'].includes(String(o.status || '').toLowerCase())).length > 0 && (
-                          <section className="rounded-2xl border border-blue-400/25 bg-blue-500/[.08] p-5">
-                            <div className="flex items-center justify-between gap-3 mb-2"><div><span className="text-[10px] uppercase tracking-[.18em] font-extrabold text-blue-300">Continue where you left off</span><h2 className="text-lg font-extrabold mt-1">SMS orders in progress</h2></div><button onClick={() => go('orders')} className="text-xs font-bold text-blue-300">All orders →</button></div>
-                            {orders.filter((o) => !o.sms_code && !o.refunded_at && ['pending','processing'].includes(String(o.status || '').toLowerCase())).slice(0,3).map((o) => (
-                              <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3 border-t border-white/10">
-                                <div className="min-w-0"><div className="font-bold text-sm">{o.country_name || o.country_code || 'Virtual number'} · {o.service_name || o.service || 'SMS service'}</div><div className="text-xs text-slate-400 mt-1">{o.phone_number || o.reference || 'Waiting for SMS'} · GH₵ {Number(o.amount_ghs ?? o.amount ?? 0).toFixed(2)}</div></div>
-                                <button onClick={() => { setActiveOrder(o); go('order-waiting'); }} className="px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-extrabold">Continue waiting →</button>
-                              </div>
-                            ))}
-                          </section>
-                        )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-5">
                           <div className="lg:col-span-4 rounded-2xl bg-[#1E6BFF] p-5 qm-electric-shadow flex flex-col justify-between">
                             <div className="flex justify-between text-xs text-blue-100 font-semibold"><span>Wallet Balance</span><span>NON-WITHDRAWABLE</span></div>
                             <div className="text-3xl font-extrabold my-3">GH₵ {balanceGhs.toFixed(2)}</div>
-                            <button onClick={() => go('wallet')} className="px-4 py-2 rounded-xl bg-white text-[#050811] text-xs font-extrabold w-fit">+ Fund wallet</button>
+                            <button onClick={() => go('wallet')} className="px-4 py-2 rounded-xl bg-white text-[#050811] text-xs font-extrabold w-fit">+ Fund via Paystack</button>
                           </div>
                           <div className="lg:col-span-3 qm-glass-card rounded-2xl p-5"><span className="text-xs text-slate-400 font-bold">Total Orders</span><div className="text-3xl font-extrabold mt-3">{orders.length}</div></div>
                           <div className="lg:col-span-3 qm-glass-card rounded-2xl p-5"><span className="text-xs text-slate-400 font-bold">Completed</span><div className="text-3xl font-extrabold mt-3">{orders.filter((o) => o.status === 'completed').length}</div></div>
@@ -1533,7 +1498,7 @@
                         </div>
                         {quotesErr && <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200">{quotesErr}</div>}
                         {quotesLoading ? <div className="qm-glass-card rounded-2xl p-12 text-center"><div className="text-sm font-bold">Checking live operator availability…</div><p className="text-xs text-slate-400 mt-2">Retrieving current prices and stock for {currentCountry.name}.</p></div> : activeQuote?.operators?.length > 0 ? (
-                          <div className="space-y-4"><div className="flex items-end justify-between gap-3"><div><h2 className="font-extrabold text-lg">Available operators</h2><p className="text-xs text-slate-400 mt-1">Choose an operator to see its live price and stock.</p><p className="text-[10px] text-emerald-300 mt-1">● Live 5SIM prices{quotesUpdatedAt ? ` · Updated ${new Date(quotesUpdatedAt).toLocaleTimeString()}` : ""}</p></div><span className="text-xs text-slate-400 shrink-0">{activeQuote.operators.length} options</span></div>
+                          <div className="space-y-4"><div className="flex items-end justify-between"><div><h2 className="font-extrabold text-lg">Available operators</h2><p className="text-xs text-slate-400 mt-1">Choose one operator to see its price and availability.</p></div><span className="text-xs text-slate-400">{activeQuote.operators.length} options</span></div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{activeQuote.operators.map((op) => <button key={op.operator} onClick={() => setSelOperator(op.operator)} className={`qm-glass-card rounded-2xl p-5 text-left border transition-all ${selOperator === op.operator ? 'border-[#1E6BFF] bg-[#1E6BFF]/15 ring-1 ring-[#1E6BFF]/40' : 'border-white/10 hover:border-white/25'}`}><div className="flex items-start justify-between gap-3"><div><div className="font-extrabold text-base capitalize">{op.operator.replace(/[-_]/g, ' ')}</div><div className="text-xs text-slate-400 mt-1">{op.availableCount} available numbers</div></div><span className={`w-6 h-6 rounded-full border flex items-center justify-center text-xs ${selOperator === op.operator ? 'bg-[#1E6BFF] border-[#1E6BFF]' : 'border-white/25'}`}>{selOperator === op.operator ? '✓' : ''}</span></div><div className="mt-5 pt-4 border-t border-white/10 flex items-end justify-between"><span className="text-xs text-slate-400">Total price</span><strong className="text-xl">GH₵ {Number(op.priceGhs).toFixed(2)}</strong></div></button>)}</div>
                             <div className="qm-glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><div className="text-xs text-slate-400">Your selection</div><div className="font-extrabold mt-1 capitalize">{activeOperatorQuote?.operator?.replace(/[-_]/g, ' ') || 'Select an operator'}</div><div className="text-xs text-slate-400 mt-1">{activeOperatorQuote ? `GH₵ ${Number(activeOperatorQuote.priceGhs).toFixed(2)} · ${activeOperatorQuote.availableCount} available` : 'Choose an operator above to continue.'}</div></div><button onClick={() => go('order')} disabled={!activeOperatorQuote} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] disabled:opacity-40 font-extrabold text-sm qm-electric-shadow">Continue to confirmation →</button></div>
                           </div>
@@ -1584,8 +1549,6 @@
                         const awaiting = !order.sms_code && ['pending','processing','completed'].includes(order.status);
                         const age = Math.max(0, orderClock - new Date(order.created_at || Date.now()).getTime());
                         const remaining = Math.max(0, Math.ceil((90000 - age) / 1000));
-                        const timeoutRemaining = Math.max(0, 600000 - age);
-                        const timeoutLabel = String(Math.floor(timeoutRemaining / 60000)).padStart(2, '0') + ':' + String(Math.floor((timeoutRemaining % 60000) / 1000)).padStart(2, '0');
                         const isWhatsApp = String(order.service_name || order.service || '').toLowerCase().includes('whatsapp');
                         return <div className="max-w-2xl mx-auto px-4 py-7 sm:py-10 space-y-5">
                           <section className="qm-page-hero qm-hero-orders rounded-3xl p-6 sm:p-8 text-center space-y-3">
@@ -1599,7 +1562,7 @@
                             <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-3"><Flag code={order.country_code || 'GB'} className="w-12 h-8 rounded-md"/><div><div className="font-extrabold">{order.country_name || order.country_code || order.country || 'Country'} · {order.service_name || order.service || 'Virtual Number'}</div><div className="text-[10px] text-slate-500">Order {order.reference || order.id}</div></div></div><div className="text-right"><div className="text-[10px] text-slate-500">Paid</div><div className="font-extrabold">GH₵ {Number(order.amount || 0).toFixed(2)}</div></div></div>
                             <div className="rounded-xl bg-[#071020] border border-white/10 p-4"><div className="text-[10px] uppercase tracking-wider text-slate-400">Your virtual number</div><div className="flex items-center justify-between gap-2 mt-2"><span className="font-mono text-xl font-extrabold break-all">{order.phone_number || 'Preparing your number…'}</span>{order.phone_number && <button onClick={() => copyOrderValue(order.phone_number,'Number')} className="px-3 py-2 rounded-lg bg-blue-500/15 text-blue-200 text-xs font-bold">Copy</button>}</div></div>
                             <div className={`rounded-xl border p-4 ${order.sms_code ? 'border-emerald-400/25 bg-emerald-500/10' : 'border-blue-400/20 bg-blue-500/5'}`}><div className="text-[10px] uppercase tracking-wider text-slate-400">Verification code</div>{order.sms_code ? <div className="flex items-center justify-between gap-3 mt-2"><span className="font-mono text-3xl font-extrabold tracking-widest text-emerald-300">{order.sms_code}</span><button onClick={() => copyOrderValue(order.sms_code,'Verification code')} className="px-4 py-3 rounded-xl bg-emerald-500/15 text-emerald-200 text-xs font-extrabold">Copy code</button></div> : <p className="text-sm text-slate-300 mt-2">Your SMS code will appear here automatically as soon as it arrives.</p>}</div>
-                            {awaiting && <div className="rounded-xl bg-[#071020] border border-white/10 p-4 space-y-2"><div className="flex items-center justify-between text-xs"><span className="font-bold text-slate-200">Automatic order timeout</span><span className="font-mono text-blue-200">{timeoutLabel}</span></div><p className="text-[11px] text-slate-400">If no SMS arrives, QuickMax checks the supplier and automatically cancels and refunds eligible orders after 10 minutes.</p>{isWhatsApp && <p className="text-[11px] text-slate-400">After receiving your code, complete verification in WhatsApp. You can then enable two-step verification.</p>}</div>}
+                            {awaiting && <div className="rounded-xl bg-[#071020] border border-white/10 p-4 space-y-2"><div className="flex items-center justify-between text-xs"><span className="font-bold text-slate-200">Automatic order timeout</span><span className="font-mono text-blue-200">10:00</span></div><p className="text-[11px] text-slate-400">If no SMS arrives, QuickMax checks the supplier and automatically cancels and refunds eligible orders after 10 minutes.</p>{isWhatsApp && <p className="text-[11px] text-slate-400">After receiving your code, complete verification in WhatsApp. You can then enable two-step verification.</p>}</div>}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><button disabled={busyId === order.id || !awaiting} onClick={async () => { setBusyId(order.id); try { const result = await workerFetch(`/api/orders/${encodeURIComponent(order.id)}`,accessToken); if(result.order){setActiveOrder(result.order);setOrders(previous=>previous.map(item=>item.id===result.order.id?result.order:item));} notify(result.order?.sms_code?'SMS code received!':'Order checked. Still waiting for SMS.'); } catch(e){notify(e.message || 'Unable to refresh SMS.');} finally{setBusyId(null);} }} className="rounded-xl bg-[#1E6BFF] py-3.5 text-sm font-extrabold disabled:opacity-50">{busyId===order.id?'Checking…':'↻ Check for SMS'}</button>
                             {awaiting && <button disabled={busyId===order.id || remaining>0} onClick={async()=>{if(!window.confirm('Cancel this order? QuickMax will credit your wallet immediately, then request cancellation from 5SIM.'))return;setBusyId(order.id);try{const result=await workerFetch(`/api/orders/${encodeURIComponent(order.id)}/cancel`,accessToken,{method:'POST'});const refreshed=await workerFetch(`/api/orders/${encodeURIComponent(order.id)}`,accessToken).catch(()=>null);if(refreshed?.order)setActiveOrder(refreshed.order);await loadCustomerData(user.id,accessToken);notify(result.message||'Refund credited to your wallet.');}catch(e){await loadCustomerData(user.id,accessToken).catch(()=>{});notify(e.message||'Unable to process refund.');}finally{setBusyId(null);}}} className="rounded-xl border border-amber-300/30 bg-amber-400/10 py-3.5 text-sm font-extrabold text-amber-200 disabled:opacity-50">{busyId===order.id?'Processing…':remaining>0?`Cancel available in ${remaining}s`:'Cancel & get instant refund'}</button>}</div>
                             <div className="flex flex-wrap justify-center gap-3 pt-1"><button onClick={()=>go('orders')} className="text-xs font-bold text-blue-300">View all my orders →</button><button onClick={()=>go('services')} className="text-xs font-bold text-slate-400">Order another number</button></div>
@@ -1617,38 +1580,32 @@
                             <div><span className="qm-eyebrow">YOUR ACTIVITY</span><h1 className="text-2xl sm:text-3xl font-extrabold mt-2">My Orders</h1><p className="text-sm text-slate-300 mt-2">Track your numbers, verification codes, and instant wallet refunds in one place.</p></div>
                             <div className="flex items-center gap-3"><div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3"><div className="text-[10px] uppercase tracking-wider text-slate-400">Wallet balance</div><div className="text-lg font-extrabold mt-1">GH₵ {balanceGhs.toFixed(2)}</div></div><button onClick={() => go('services')} className="px-4 py-3 rounded-xl bg-[#1E6BFF] text-xs font-extrabold">New Order</button></div>
                           </div>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-5">
-                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Total orders</div><div className="text-xl font-extrabold mt-1">{orders.length}</div></div>
-                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Awaiting SMS</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => !o.sms_code && !o.refunded_at && ['pending','processing','completed'].includes(o.status)).length}</div></div>
+                          <div className="grid grid-cols-3 gap-2 mt-5">
+                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Total</div><div className="text-xl font-extrabold mt-1">{orders.length}</div></div>
+                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Awaiting code</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => !o.sms_code && ['pending','processing','completed'].includes(o.status)).length}</div></div>
                             <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Completed</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => !!o.sms_code).length}</div></div>
-                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Refunded</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => !!o.refunded_at).length}</div><div className="text-[10px] text-violet-200 mt-1">GH₵ {orders.filter(o => !!o.refunded_at).reduce((sum,o) => sum + Number(o.amount || 0),0).toFixed(2)} returned</div></div>
                           </div>
                         </section>
-                        <div className="flex flex-col sm:flex-row gap-3">
-                          <input value={orderSearch} onChange={(e) => setOrderSearch(e.target.value)} placeholder="Search by service, country, phone or order reference…" className="flex-1 px-4 py-3 rounded-xl bg-[#081426] border border-white/10 text-sm" />
-                          <select value={orderSort} onChange={(e) => setOrderSort(e.target.value)} className="sm:w-48 px-4 py-3 rounded-xl bg-[#081426] border border-white/10 text-sm"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="highest">Highest amount</option><option value="lowest">Lowest amount</option></select>
-                        </div>
-                        <div className="flex flex-wrap gap-2">{['all', 'pending', 'processing', 'completed', 'failed', 'cancelled', 'refunded'].map((t) => <button key={t} onClick={() => setOrderFilter(t)} className={`px-3.5 py-2.5 rounded-xl text-xs font-bold capitalize transition ${orderFilter === t ? 'bg-[#1E6BFF] text-white shadow-lg shadow-blue-900/30' : 'bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10'}`}>{t}</button>)}</div>
-                        <div className="text-[11px] text-slate-500">{visibleOrders.length} matching order{visibleOrders.length === 1 ? '' : 's'}</div>
-                        {visibleOrders.length === 0 ? (
-                          <div className="qm-glass-card rounded-2xl p-12 text-center"><div className="mx-auto mb-3 w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-300 grid place-items-center"><Icon name="inbox" className="w-6 h-6"/></div><div className="font-bold">No matching orders</div><p className="text-xs text-slate-400 mt-2">Try a different search or status filter. Your previous orders remain in your account.</p><button onClick={() => go('services')} className="mt-4 px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold">Explore Virtual Numbers</button></div>
+                        <div className="flex flex-wrap gap-2">{['all', 'pending', 'processing', 'completed', 'failed', 'cancelled'].map((t) => <button key={t} onClick={() => setOrderFilter(t)} className={`px-3.5 py-2.5 rounded-xl text-xs font-bold capitalize transition ${orderFilter === t ? 'bg-[#1E6BFF] text-white shadow-lg shadow-blue-900/30' : 'bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10'}`}>{t}</button>)}</div>
+                        {orders.filter((o) => orderFilter === 'all' || (orderFilter === 'completed' ? !!o.sms_code : o.status === orderFilter)).length === 0 ? (
+                          <div className="qm-glass-card rounded-2xl p-12 text-center"><div className="mx-auto mb-3 w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-300 grid place-items-center"><Icon name="inbox" className="w-6 h-6"/></div><div className="font-bold">No orders to display</div><p className="text-xs text-slate-400 mt-2">Your virtual number orders will appear here.</p><button onClick={() => go('services')} className="mt-4 px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold">Explore Virtual Numbers</button></div>
                         ) : (
                           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                            {visibleOrders.map((o) => {
-                              const awaiting = !o.sms_code && !o.refunded_at && ['pending','processing','completed'].includes(o.status);
+                            {orders.filter((o) => orderFilter === 'all' || (orderFilter === 'completed' ? !!o.sms_code : o.status === orderFilter)).map((o) => {
+                              const awaiting = !o.sms_code && ['pending','processing','completed'].includes(o.status);
                               const isWhatsApp = String(o.service_name || o.service || '').toLowerCase().includes('whatsapp');
                               return (
                                 <article key={o.id} className="qm-order-card rounded-2xl p-4 sm:p-5 space-y-4">
                                   <div className="flex items-start justify-between gap-3">
                                     <div className="flex items-center gap-3 min-w-0"><Flag code={o.country_code || 'GB'} /><div className="min-w-0"><div className="font-extrabold text-sm">{o.country_name || o.country_code || o.country || 'Country'} · {o.service_name || o.service || 'Virtual Number'}</div><div className="text-[10px] text-slate-500 font-mono mt-1 break-all">{o.reference || o.id}</div></div></div>
-                                    <span className={`shrink-0 px-2.5 py-1.5 rounded-full text-[10px] font-extrabold uppercase ${o.refunded_at ? 'bg-violet-500/15 text-violet-200' : o.sms_code ? 'bg-emerald-500/15 text-emerald-300' : awaiting ? 'bg-amber-500/15 text-amber-200' : 'bg-white/10 text-slate-300'}`}>{o.refunded_at ? 'Refunded' : o.sms_code ? 'Completed' : awaiting ? 'Awaiting SMS code' : o.status}</span>
+                                    <span className={`shrink-0 px-2.5 py-1.5 rounded-full text-[10px] font-extrabold uppercase ${o.sms_code ? 'bg-emerald-500/15 text-emerald-300' : awaiting ? 'bg-amber-500/15 text-amber-200' : 'bg-white/10 text-slate-300'}`}>{o.sms_code ? 'Completed' : awaiting ? 'Awaiting SMS code' : o.status}</span>
                                   </div>
                                   <div className="rounded-xl bg-[#071020]/80 border border-white/10 p-3 space-y-3">
                                     <div><div className="text-[10px] text-slate-400 uppercase tracking-wider">Your virtual number</div><div className="flex items-center justify-between gap-2 mt-1"><span className="font-mono text-base sm:text-lg font-bold break-all">{o.phone_number || 'Number pending supplier confirmation'}</span>{o.phone_number && <button onClick={() => copyOrderValue(o.phone_number, 'Number')} className="shrink-0 px-3 py-2 rounded-lg bg-blue-500/15 text-blue-200 text-[11px] font-bold"><Icon name="copy" className="w-3.5 h-3.5 inline mr-1"/>Copy</button>}</div></div>
                                     <div className="border-t border-white/10 pt-3"><div className="text-[10px] text-slate-400 uppercase tracking-wider">SMS verification code</div>{o.sms_code ? <div className="flex items-center justify-between gap-2 mt-1"><span className="font-mono text-2xl font-extrabold tracking-widest text-emerald-300">{o.sms_code}</span><button onClick={() => copyOrderValue(o.sms_code, 'Verification code')} className="px-3 py-2 rounded-lg bg-emerald-500/15 text-emerald-200 text-[11px] font-bold"><Icon name="copy" className="w-3.5 h-3.5 inline mr-1"/>Copy code</button></div> : <p className="text-xs text-slate-300 mt-1">{awaiting ? 'Your code will appear here as soon as the supplier delivers the SMS.' : 'No verification code was received for this order.'}</p>}</div>
                                   </div>
                                   {awaiting && <div className="rounded-xl border border-blue-400/15 bg-blue-500/5 p-3 space-y-2"><div className="flex items-center gap-2 text-xs font-bold text-blue-200"><Icon name="info" className="w-4 h-4"/>How to complete verification</div><p className="text-[11px] text-slate-300">Enter the number in {o.service_name || o.service || 'your selected service'}, request an SMS, then return here and refresh this order.</p>{isWhatsApp && <p className="text-[11px] text-slate-300">After registration, you can enable WhatsApp two-step verification and add your email address for extra protection.</p>}</div>}
-                                  <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3"><div><div className="text-sm font-extrabold">GH₵ {Number(o.amount || 0).toFixed(2)}</div><div className="text-[10px] text-slate-500 mt-1">{o.created_at ? new Date(o.created_at).toLocaleString() : ''}</div>{o.refunded_at && <div className="mt-2 rounded-lg border border-violet-400/20 bg-violet-500/10 px-3 py-2"><div className="text-[10px] font-extrabold text-violet-200">WALLET REFUND ISSUED</div><div className="text-[11px] text-violet-100 mt-1">GH₵ {Number(o.amount || 0).toFixed(2)} credited back to your QuickMax wallet</div><div className="text-[10px] text-slate-400 mt-1">{new Date(o.refunded_at).toLocaleString()}</div></div>}</div><div className="flex flex-wrap justify-end gap-2">{awaiting && <><button onClick={() => { setActiveOrder(o); go('order-waiting'); }} className="px-3 py-2 rounded-lg bg-[#1E6BFF] text-white text-[11px] font-extrabold">Open waiting page →</button><button disabled={busyId === o.id} onClick={async () => { setBusyId(o.id); try { await workerFetch(`/api/orders/${encodeURIComponent(o.id)}`, accessToken); await loadCustomerData(user.id, accessToken); notify('Order status refreshed.'); } catch (e) { notify(e.message || 'Unable to refresh SMS.'); } finally { setBusyId(null); } }} className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-slate-200 text-[11px] font-bold disabled:opacity-50">{busyId === o.id ? 'Checking…' : 'Refresh SMS'}</button>{(() => { const age = Math.max(0, orderClock - new Date(o.created_at || orderClock).getTime()); const remaining = Math.max(0, Math.ceil((90000 - age) / 1000)); return <button disabled={busyId === o.id || remaining > 0} title={remaining > 0 ? `Cancellation available in ${remaining} seconds` : "Cancel this order and receive an immediate wallet refund"} onClick={async () => { if (!window.confirm('Cancel this order? QuickMax will credit your wallet immediately, then request cancellation from 5SIM.')) return; setBusyId(o.id); try { const result = await workerFetch(`/api/orders/${encodeURIComponent(o.id)}/cancel`, accessToken, { method: 'POST' }); await loadCustomerData(user.id, accessToken); notify(result.message || 'Refund credited to your wallet.'); } catch (e) { await loadCustomerData(user.id, accessToken).catch(() => {}); notify(e.message || 'Unable to process the refund.'); } finally { setBusyId(null); } }} className="px-3 py-2 rounded-lg border border-amber-300/30 bg-amber-400/10 text-amber-200 text-[11px] font-extrabold disabled:opacity-50">{busyId === o.id ? 'Crediting refund…' : remaining > 0 ? `Cancel available in ${remaining}s` : 'Cancel & get instant refund'}</button>; })()}</>}</div></div>
+                                  <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3"><div><div className="text-sm font-extrabold">GH₵ {Number(o.amount || 0).toFixed(2)}</div><div className="text-[10px] text-slate-500 mt-1">{o.created_at ? new Date(o.created_at).toLocaleString() : ''}</div></div><div className="flex flex-wrap justify-end gap-2">{awaiting && <><button disabled={busyId === o.id} onClick={async () => { setBusyId(o.id); try { await workerFetch(`/api/orders/${encodeURIComponent(o.id)}`, accessToken); await loadCustomerData(user.id, accessToken); notify('Order status refreshed.'); } catch (e) { notify(e.message || 'Unable to refresh SMS.'); } finally { setBusyId(null); } }} className="px-3 py-2 rounded-lg bg-[#1E6BFF] text-white text-[11px] font-bold disabled:opacity-50">{busyId === o.id ? 'Checking…' : 'Refresh SMS'}</button>{(() => { const age = Math.max(0, orderClock - new Date(o.created_at || orderClock).getTime()); const remaining = Math.max(0, Math.ceil((90000 - age) / 1000)); return <button disabled={busyId === o.id || remaining > 0} title={remaining > 0 ? `Cancellation available in ${remaining} seconds` : "Cancel this order and receive an immediate wallet refund"} onClick={async () => { if (!window.confirm('Cancel this order? QuickMax will credit your wallet immediately, then request cancellation from 5SIM.')) return; setBusyId(o.id); try { const result = await workerFetch(`/api/orders/${encodeURIComponent(o.id)}/cancel`, accessToken, { method: 'POST' }); await loadCustomerData(user.id, accessToken); notify(result.message || 'Refund credited to your wallet.'); } catch (e) { await loadCustomerData(user.id, accessToken).catch(() => {}); notify(e.message || 'Unable to process the refund.'); } finally { setBusyId(null); } }} className="px-3 py-2 rounded-lg border border-amber-300/30 bg-amber-400/10 text-amber-200 text-[11px] font-extrabold disabled:opacity-50">{busyId === o.id ? 'Crediting refund…' : remaining > 0 ? `Cancel available in ${remaining}s` : 'Cancel & get instant refund'}</button>; })()}</>}</div></div>
                                 </article>
                               );
                             })}
@@ -1733,7 +1690,7 @@
                             <p className="text-xs leading-relaxed text-slate-400">Paystack is paused while the payment service is undergoing maintenance. Please use the Manual Mobile Money deposit steps on this page. Your existing wallet balance and transaction history are not affected.</p>
                           </section>
                         </div>
-                        <section className="qm-glass-card rounded-2xl p-5 sm:p-6 space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-extrabold text-lg">Wallet transaction history</h2><p className="text-[11px] text-slate-400 mt-1">A record of wallet credits, purchases, refunds and adjustments.</p></div><span className="rounded-full bg-blue-500/10 border border-blue-400/20 px-3 py-1.5 text-[10px] font-bold text-blue-200">{txns.length} RECORDS</span></div><div className="grid grid-cols-1 sm:grid-cols-2 gap-2"><input type="search" value={txnSearch} onChange={e=>setTxnSearch(e.target.value)} placeholder="Search transaction description or reference…" className="w-full rounded-xl bg-[#071020] border border-white/10 px-3 py-3 text-xs"/><select value={txnFilter} onChange={e=>setTxnFilter(e.target.value)} className="w-full rounded-xl bg-[#071020] border border-white/10 px-3 py-3 text-xs"><option value="all">All transaction types</option><option value="credit">Credits received</option><option value="debit">Purchases / debits</option><option value="refund">Refunds</option></select></div>{(()=>{const filtered=txns.filter(t=>{const kind=String(t.type||t.description||'').toLowerCase();const q=txnSearch.trim().toLowerCase();const matchesSearch=!q||[t.description,t.type,t.reference,t.id,t.status].some(v=>String(v||'').toLowerCase().includes(q));const matchesType=txnFilter==='all'||(txnFilter==='credit'?/credit|deposit|top.?up|fund/.test(kind):txnFilter==='refund'?/refund/.test(kind):/debit|purchase|order|payment/.test(kind));return matchesSearch&&matchesType;}).sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));return filtered.length?<div className="space-y-2">{filtered.map(t=>{const kind=String(t.type||t.description||'').toLowerCase();const isCredit=/credit|deposit|top.?up|fund|refund/.test(kind);return <div key={t.id} className="rounded-xl border border-white/10 bg-[#071020] p-3 flex items-center justify-between gap-3"><div className="min-w-0"><div className="text-xs font-bold text-white truncate">{t.description||t.type||'Wallet transaction'}</div><div className="text-[10px] text-slate-500 mt-1">{t.created_at?new Date(t.created_at).toLocaleString():'Date unavailable'} · {String(t.status||'recorded').replaceAll('_',' ')}</div>{t.reference&&<div className="text-[9px] text-slate-600 font-mono mt-1 break-all">{t.reference}</div>}</div><div className="shrink-0 text-right"><div className={`text-sm font-extrabold ${isCredit?'text-emerald-300':'text-slate-200'}`}>{isCredit?'+':'−'}GH₵ {Number(t.amount||0).toFixed(2)}</div><div className="text-[9px] text-slate-500 uppercase mt-1">{isCredit?'Credit':'Debit'}</div></div></div>})}</div>:<div className="rounded-xl border border-dashed border-white/10 py-8 text-center"><div className="text-sm font-bold">No matching transactions</div><p className="text-xs text-slate-500 mt-1">Try another search or transaction filter.</p></div>})()}</section>
+                        <div className="qm-glass-card rounded-2xl p-5 sm:p-6"><h2 className="font-extrabold text-lg mb-4">Wallet transaction history</h2>{txns.length === 0 ? <p className="text-xs text-slate-400 py-10 text-center">No transactions recorded yet.</p> : txns.map((t) => <div key={t.id} className="py-3 border-b border-white/10 flex justify-between gap-3 text-xs"><span>{t.description || t.type || 'Transaction'} <span className="text-slate-500">({t.status})</span></span><strong className="shrink-0">GH₵ {Number(t.amount || 0).toFixed(2)}</strong></div>)}</div>
                       </div>
                     </CustomerGate>
                   )}
@@ -1757,7 +1714,7 @@
                       <div className="lg:col-span-6 qm-glass-card rounded-2xl p-6 space-y-4">
                         <h1 className="text-2xl font-extrabold">Customer Support</h1>
                         <p className="text-sm text-slate-300">Email: <a href="mailto:Inhra.recruitment@gmail.com" className="text-[#60A5FA] font-bold">Inhra.recruitment@gmail.com</a><br />WhatsApp: <a href="https://wa.me/16146989575" target="_blank" rel="noreferrer" className="text-[#60A5FA] font-bold">+16146989575</a></p>
-                        <input type="search" value={supportFaqSearch} onChange={e=>setSupportFaqSearch(e.target.value)} placeholder="Search help: orders, refunds, deposits…" className="w-full rounded-xl bg-[#071020] border border-white/10 px-3 py-3 text-xs"/><div className="space-y-2">{FAQS.filter(([q,a])=>!supportFaqSearch.trim()||`${q} ${a}`.toLowerCase().includes(supportFaqSearch.trim().toLowerCase())).map(([q,a],i)=><details key={q} open={openFaq===i} onToggle={e=>{if(e.currentTarget.open)setOpenFaq(i);}} className="p-3 rounded-xl bg-[#050811] border border-white/10 text-xs"><summary className="font-bold cursor-pointer list-none flex items-center justify-between gap-3">{q}<span className="text-blue-300">⌄</span></summary><div className="text-slate-400 mt-2 leading-relaxed">{a}</div></details>)}{FAQS.filter(([q,a])=>!supportFaqSearch.trim()||`${q} ${a}`.toLowerCase().includes(supportFaqSearch.trim().toLowerCase())).length===0&&<p className="text-xs text-slate-500 py-4">No help articles match that search.</p>}</div>
+                        <div className="space-y-2">{FAQS.map(([q, a]) => <div key={q} className="p-3 rounded-xl bg-[#050811] border border-white/10 text-xs"><div className="font-bold">{q}</div><div className="text-slate-400 mt-1">{a}</div></div>)}</div>
                       </div>
                       <form onSubmit={async (e) => { e.preventDefault(); setSupErr(''); if (!supabaseClient || !user) { setSupErr('Sign in with an active Supabase connection to submit tickets here, or contact Email/WhatsApp directly.'); return; } setSupBusy(true); try { const { error } = await supabaseClient.from('support_tickets').insert({ user_id: user.id, subject: `${supCat}: ${supSubj.trim()}`, message: supMsg.trim() }); if (error) throw error; setSupSubj(''); setSupMsg(''); await loadCustomerData(user.id, accessToken); notify('Support ticket submitted successfully.'); } catch (err) { setSupErr(err.message); } finally { setSupBusy(false); } }} className="lg:col-span-6 qm-glass-card rounded-2xl p-6 space-y-3 h-fit">
                         <h2 className="font-extrabold text-lg">Submit Support Ticket</h2>
@@ -1767,8 +1724,6 @@
                         <textarea value={supMsg} onChange={(e) => setSupMsg(e.target.value)} rows="4" placeholder="Describe your issue..." required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
                         <button type="submit" disabled={supBusy} className="w-full py-3 rounded-xl bg-[#1E6BFF] font-bold text-sm">{supBusy ? 'Submitting...' : 'Submit Ticket'}</button>
                       </form>
-                      </div>
-                      <section className="lg:col-span-12 qm-glass-card rounded-2xl p-5 space-y-3"><div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold text-base">Your support requests</h2><p className="text-[11px] text-slate-400 mt-1">Review tickets you have previously submitted.</p></div><span className="text-[10px] text-blue-200 font-bold">{tickets.length} TICKETS</span></div>{!user?<p className="text-xs text-slate-500">Sign in to view your support ticket history.</p>:tickets.length?<div className="grid grid-cols-1 md:grid-cols-2 gap-2">{tickets.map(t=><article key={t.id} className="rounded-xl border border-white/10 bg-[#071020] p-3"><div className="flex items-start justify-between gap-3"><b className="text-xs">{t.subject||'Support request'}</b><span className="shrink-0 rounded-full bg-blue-500/10 px-2 py-1 text-[9px] uppercase text-blue-200">{String(t.status||'submitted').replaceAll('_',' ')}</span></div><p className="text-[11px] text-slate-400 mt-2 whitespace-pre-wrap">{t.message||''}</p><p className="text-[9px] text-slate-600 mt-2">{t.created_at?new Date(t.created_at).toLocaleString():'Date unavailable'}</p></article>)}</div>:<p className="text-xs text-slate-500 py-4">No support requests submitted yet.</p>}</section>
                       </div>
                     </div>
                   )}
@@ -1784,17 +1739,16 @@
                           <button type="button" onClick={enableCustomerBrowserAlerts} className="px-4 py-3 rounded-xl bg-[#1E6BFF] text-xs font-bold">{customerPushActive ? "Notifications enabled" : "Enable phone notifications"}</button>
                           <p className="text-[10px] text-slate-500">You can disable notifications later in your browser or phone settings. Availability depends on browser and device settings.</p>
                         </section>
-                        <form onSubmit={async (e) => { e.preventDefault(); if (!supabaseClient || !setName.trim()) { notify('Enter your full name first.'); return; } setProfileBusy(true); try { const { error } = await supabaseClient.auth.updateUser({ data: { full_name: setName.trim() } }); if (error) throw error; setUser(current => current ? {...current,user_metadata:{...(current.user_metadata||{}),full_name:setName.trim()}} : current); notify('Profile updated successfully.'); } catch(error) { notify(error.message || 'Unable to update profile.'); } finally { setProfileBusy(false); } }} className="qm-glass-card rounded-2xl p-6 space-y-3">
-                          <h2 className="font-bold">Personal Info</h2><p className="text-xs text-slate-400">Your name is used on your QuickMax customer profile.</p>
-                          <label className="block text-[10px] font-bold text-slate-400">FULL NAME</label><input value={setName} onChange={(e) => setSetName(e.target.value)} placeholder="Enter your full name" required maxLength={80} className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
-                          <label className="block text-[10px] font-bold text-slate-400">ACCOUNT EMAIL</label><input disabled value={user?.email || ''} className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811]/60 border border-white/10 text-slate-400" /><p className="text-[10px] text-slate-500">{user?.email_confirmed_at ? 'Email address verified' : 'Email verification may still be required for some account actions.'}</p>
-                          <button type="submit" disabled={profileBusy} className="px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold disabled:opacity-50">{profileBusy?'Saving…':'Save Profile'}</button>
+                        <form onSubmit={async (e) => { e.preventDefault(); if (!supabaseClient) return; const { error } = await supabaseClient.auth.updateUser({ data: { full_name: setName.trim() } }); notify(error ? error.message : 'Profile updated.'); }} className="qm-glass-card rounded-2xl p-6 space-y-3">
+                          <h2 className="font-bold">Personal Info</h2>
+                          <input value={setName} onChange={(e) => setSetName(e.target.value)} placeholder="Full Name" className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
+                          <input disabled value={user?.email || ''} className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811]/60 border border-white/10 text-slate-400" />
+                          <button type="submit" className="px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Save Profile</button>
                         </form>
-                        <form onSubmit={async (e) => { e.preventDefault(); if (!supabaseClient || setPass.length < 8) { notify('Use a password with at least 8 characters.'); return; } if (setPass !== setPassConfirm) { notify('The new passwords do not match.'); return; } setPasswordBusy(true); try { const { error } = await supabaseClient.auth.updateUser({ password: setPass }); if (error) throw error; setSetPass(''); setSetPassConfirm(''); notify('Password updated successfully.'); } catch(error) { notify(error.message || 'Unable to update password.'); } finally { setPasswordBusy(false); } }} className="qm-glass-card rounded-2xl p-6 space-y-3">
-                          <h2 className="font-bold">Change Password</h2><p className="text-xs text-slate-400">Choose a strong password you do not use on other websites.</p>
-                          <label className="block text-[10px] font-bold text-slate-400">NEW PASSWORD</label><input type="password" autoComplete="new-password" minLength={8} value={setPass} onChange={(e) => setSetPass(e.target.value)} placeholder="At least 8 characters" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
-                          <label className="block text-[10px] font-bold text-slate-400">CONFIRM NEW PASSWORD</label><input type="password" autoComplete="new-password" minLength={8} value={setPassConfirm} onChange={(e) => setSetPassConfirm(e.target.value)} placeholder="Enter the new password again" required className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
-                          <button type="submit" disabled={passwordBusy} className="px-4 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold disabled:opacity-50">{passwordBusy?'Updating…':'Update Password'}</button>
+                        <form onSubmit={async (e) => { e.preventDefault(); if (!supabaseClient || setPass.length < 8) { notify('Minimum 8 characters.'); return; } const { error } = await supabaseClient.auth.updateUser({ password: setPass }); if (!error) setSetPass(''); notify(error ? error.message : 'Password updated.'); }} className="qm-glass-card rounded-2xl p-6 space-y-3">
+                          <h2 className="font-bold">Change Password</h2>
+                          <input type="password" value={setPass} onChange={(e) => setSetPass(e.target.value)} placeholder="New password (8+ chars)" className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
+                          <button type="submit" className="px-4 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold">Update Password</button>
                         </form>
                         </div>
                       </div>
@@ -1824,29 +1778,19 @@
 
               {page === 'home' ? (
                 <main className="flex-1 space-y-14 pb-12">
-                  <section className="qm-home-hero px-4 py-10 sm:py-16">
-                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-                      <div className="lg:col-span-7 space-y-5">
-                        <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/25 bg-blue-400/10 px-3.5 py-2 text-[10px] sm:text-xs font-extrabold tracking-wide text-blue-200"><span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.8)]"></span> QUICKMAX VIRTUAL NUMBER MARKETPLACE</div>
-                        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.08] tracking-tight max-w-3xl">Get a number.<br/><span className="text-blue-400">Receive your code.</span><br/>Keep moving.</h1>
-                        <p className="text-sm sm:text-base text-slate-300 max-w-xl leading-relaxed">Choose a service, country and available operator. Your number and verification SMS appear in a dedicated live order page.</p>
-                        <div className="qm-home-search flex flex-col sm:flex-row gap-2 p-2 rounded-2xl max-w-2xl">
-                          <div className="flex-1 flex items-center gap-3 px-3"><Icon name="globe" className="w-5 h-5 text-blue-300 shrink-0"/><input value={srvSearch} onChange={(e) => setSrvSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go('services'); }} placeholder="Search WhatsApp, Telegram, Google..." className="w-full bg-transparent border-0 outline-none text-sm py-3 text-white placeholder:text-slate-500"/></div>
-                          <button onClick={() => go('services')} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] font-extrabold text-sm qm-electric-shadow">Find a service <span className="ml-2">→</span></button>
-                        </div>
-                        <div className="flex flex-wrap gap-2 text-[11px] text-slate-400"><span className="mr-1">Popular:</span>{SERVICES.slice(0,4).map((s) => <button key={s.id} onClick={() => { setSelService(s.id); go('marketplace'); }} className="rounded-full border border-white/10 bg-white/[.04] px-3 py-1.5 text-slate-200 hover:border-blue-400/50">{s.name}</button>)}</div>
-                        <div className="flex flex-wrap gap-5 pt-2 text-[11px] font-semibold text-slate-400"><span>✓ Live operator prices</span><span>✓ GH₵ wallet checkout</span><span>✓ Live SMS tracking</span></div>
+                  <section className="qm-navy-gradient border-b border-white/10 py-14 sm:py-20 px-4">
+                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                      <div className="lg:col-span-6 space-y-5">
+                        <span className="inline-block px-3.5 py-1.5 rounded-full bg-[#1E6BFF]/15 border border-[#1E6BFF]/35 text-[#60A5FA] text-xs font-bold">CUSTOMER DIGITAL SERVICES &bull; GH₵</span>
+                        <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight">European Virtual Numbers &amp; Digital Services, <span className="text-[#1E6BFF]">Built for Speed &amp; Security.</span></h1>
+                        <p className="text-slate-300 text-sm sm:text-base max-w-xl">QuickMax connects customers to 20 European virtual number destinations, manual Mobile Money wallet funding, and Ghana telecom services.</p>
+                        <div className="flex flex-wrap gap-3"><button onClick={() => go('services')} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] font-bold text-sm qm-electric-shadow">Explore Services &rarr;</button><button onClick={() => go('auth', 'register')} className="px-6 py-3.5 rounded-xl bg-white/5 border border-white/15 font-bold text-sm">Get Started</button></div>
                       </div>
-                      <div className="lg:col-span-5">
-                        <div className="qm-home-preview rounded-[28px] p-4 sm:p-5 max-w-lg mx-auto">
-                          <div className="flex items-center justify-between px-1 pb-4"><div><div className="text-[10px] font-extrabold tracking-[.18em] text-blue-300">QUICKMAX</div><div className="text-lg font-extrabold mt-1">Start a new order</div></div><div className="rounded-xl bg-blue-500/15 border border-blue-400/20 px-3 py-2 text-[10px] font-bold text-blue-200">GH₵ WALLET</div></div>
-                          <div className="space-y-2">
-                            <div className="qm-home-step"><span className="qm-home-step-num">01</span><div className="flex-1"><div className="text-[10px] text-slate-400">SELECT SERVICE</div><div className="font-bold text-sm mt-1">WhatsApp, Telegram, Google &amp; more</div></div><span className="text-blue-300">→</span></div>
-                            <div className="qm-home-step"><span className="qm-home-step-num">02</span><div className="flex-1"><div className="text-[10px] text-slate-400">CHOOSE COUNTRY</div><div className="font-bold text-sm mt-1">20+ supported destinations</div></div><span className="text-blue-300">→</span></div>
-                            <div className="qm-home-step"><span className="qm-home-step-num">03</span><div className="flex-1"><div className="text-[10px] text-slate-400">COMPARE OPERATORS</div><div className="font-bold text-sm mt-1">See live availability and prices</div></div><span className="text-blue-300">→</span></div>
-                          </div>
-                          <button onClick={() => go('services')} className="w-full mt-4 rounded-xl bg-[#1E6BFF] py-3.5 text-sm font-extrabold">Browse virtual numbers</button>
-                          <div className="grid grid-cols-3 gap-2 mt-3"><div className="rounded-xl bg-white/[.04] p-3 text-center"><div className="text-lg font-extrabold">20</div><div className="text-[9px] text-slate-400">Countries</div></div><div className="rounded-xl bg-white/[.04] p-3 text-center"><div className="text-lg font-extrabold">Live</div><div className="text-[9px] text-slate-400">Prices</div></div><div className="rounded-xl bg-white/[.04] p-3 text-center"><div className="text-lg font-extrabold">Auto</div><div className="text-[9px] text-slate-400">SMS checks</div></div></div>
+                      <div className="lg:col-span-6">
+                        <div className="qm-glass-card rounded-2xl p-6 max-w-md mx-auto space-y-4">
+                          <div className="flex justify-between text-xs font-bold"><span className="text-[#60A5FA]">QUICKMAX PLATFORM</span><span>GH₵</span></div>
+                          <div className="p-4 rounded-xl bg-[#050811] border border-white/10"><div className="text-[10px] text-slate-400">EUROPEAN VIRTUAL NUMBERS</div><div className="text-lg font-extrabold mt-1">20 European Countries</div></div>
+                          <div className="grid grid-cols-2 gap-3"><div className="p-3.5 rounded-xl bg-[#050811] border border-white/10"><div className="text-[10px] text-[#60A5FA] font-bold">PAYMENTS</div><div className="font-extrabold mt-0.5">Manual MoMo</div></div><div className="p-3.5 rounded-xl bg-[#1E6BFF]"><div className="text-[10px] text-blue-100 font-bold">ARCHITECTURE</div><div className="font-extrabold mt-0.5">Supabase + Workers</div></div></div>
                         </div>
                       </div>
                     </div>
@@ -1884,7 +1828,7 @@
                   </section>
 
                   <section className="max-w-7xl mx-auto px-4 space-y-6">
-                    <div className="flex justify-between items-center"><h2 className="text-2xl font-extrabold">Featured European Countries</h2><button onClick={() => go('services')} className="text-sm font-bold text-[#60A5FA]">View all countries &rarr;</button></div>
+                    <div className="flex justify-between items-center"><h2 className="text-2xl font-extrabold">Featured European Countries</h2><button onClick={() => go('services')} className="text-sm font-bold text-[#60A5FA]">View all 20 &rarr;</button></div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{COUNTRIES.filter((c) => c.featured).map((c) => <div key={c.code} className="qm-glass-card rounded-2xl p-5 flex justify-between items-center"><div className="flex items-center gap-3"><Flag code={c.code} /><div><div className="font-bold">{c.name}</div><div className="text-xs font-mono text-slate-400">{c.dial} &bull; {c.region}</div></div></div><button onClick={() => { setSelCountry(c.code); go('services'); }} className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Explore</button></div>)}</div>
                   </section>
 
@@ -1954,24 +1898,13 @@
               <button onClick={() => go('admin')} className="text-xs font-extrabold text-blue-300">⚙ Master Admin</button>
               <button onClick={() => go('dashboard')} className="text-xs font-bold text-slate-400">Customer View</button>
             </nav>
-          ) : !['home','auth'].includes(page) ? (
-            <nav aria-label="QuickMax mobile navigation" className="lg:hidden fixed bottom-0 inset-x-0 qm-glass border-t border-white/10 grid grid-cols-6 h-[68px] z-40 pb-safe">
-              {[
-                ['dashboard', '⌂', 'Home'],
-                ['services', '＋', 'Buy'],
-                ['orders', '▤', 'Orders'],
-                ['wallet', '◈', 'Wallet'],
-                ['support', '?', 'Help'],
-                ['settings', '⚙', 'Account']
-              ].map(([k, symbol, label]) => {
-                const active = page === k || (['marketplace','operators','order'].includes(page) && k === 'services') || (page === 'order-waiting' && k === 'orders');
-                return <button key={k} aria-current={active ? 'page' : undefined} onClick={() => go(k)} className={`flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition ${active ? 'text-[#60A5FA]' : 'text-slate-400 hover:text-white'}`}>
-                  <span className={`w-8 h-7 rounded-lg flex items-center justify-center text-base ${active ? 'bg-blue-500/15' : ''}`}>{symbol}</span>
-                  <span>{label}</span>
-                </button>;
-              })}
+          ) : (
+            <nav className="lg:hidden fixed bottom-0 inset-x-0 qm-glass border-t border-white/10 grid grid-cols-5 h-16 z-40 pb-safe">
+              {[['home', 'Home'], ['dashboard', 'Dash'], ['marketplace', 'Numbers'], ['orders', 'Orders'], ['wallet', 'Wallet']].map(([k, l]) => (
+                <button key={k} onClick={() => go(k)} className={`text-[11px] font-bold ${page === k ? 'text-[#60A5FA]' : 'text-slate-400'}`}>{l}</button>
+              ))}
             </nav>
-          ) : null}
+          )}
 
           {toast && <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 qm-glass-card px-4 py-3 rounded-xl text-xs font-semibold">{toast}</div>}
         </div>
