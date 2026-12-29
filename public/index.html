@@ -317,6 +317,14 @@
       const [walletAdjustBusy, setWalletAdjustBusy] = useState(false);
       const [walletAdjustMessage, setWalletAdjustMessage] = useState("");
       const [walletAdjustRequestId, setWalletAdjustRequestId] = useState("");
+      const [adminPriceOverrides, setAdminPriceOverrides] = useState([]);
+      const [priceCountry, setPriceCountry] = useState("GB");
+      const [priceService, setPriceService] = useState("whatsapp");
+      const [priceOperator, setPriceOperator] = useState("");
+      const [priceAmount, setPriceAmount] = useState("");
+      const [priceBusy, setPriceBusy] = useState(false);
+      const [priceMessage, setPriceMessage] = useState("");
+
 
       const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
       const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -345,6 +353,33 @@
       };
 
       const submitWalletAdjustment = async (e) => {
+      const loadAdminPrices = async () => {
+        const result = await workerFetch("/api/admin/prices", accessToken);
+        setAdminPriceOverrides(result.overrides || []);
+      };
+
+      const submitAdminPrice = async (e) => {
+        e.preventDefault();
+        setPriceMessage("");
+        if (!priceOperator) { setPriceMessage("Choose an available operator first."); return; }
+        const amount = Number(priceAmount);
+        if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) {
+          setPriceMessage("Enter a valid price with up to 2 decimal places."); return;
+        }
+        setPriceBusy(true);
+        try {
+          await workerFetch("/api/admin/prices", accessToken, {
+            method: "POST",
+            body: JSON.stringify({ countryCode: priceCountry, serviceId: priceService, operator: priceOperator, priceGhs: amount })
+          });
+          setPriceMessage("Price saved. Customers will see the updated price after refreshing the marketplace.");
+          setPriceAmount("");
+          await loadAdminPrices();
+        } catch (error) {
+          setPriceMessage(error.message || "Unable to save price.");
+        } finally { setPriceBusy(false); }
+      };
+
         e.preventDefault();
         setWalletAdjustMessage("");
         if (!walletTargetId) { setWalletAdjustMessage("Choose a customer first."); return; }
@@ -510,7 +545,7 @@
       }, []);
 
       useEffect(() => {
-        if (page === 'admin' && user && accessToken) loadAdminData();
+        if (page === 'admin' && user && accessToken) { loadAdminData(); loadAdminPrices().catch((e) => setPriceMessage(e.message || "Unable to load saved prices.")); }
         if (page !== 'marketplace' && page !== 'operators' && page !== 'order') return;
         if (!hasWorker) {
           setQuotes([]);
@@ -906,11 +941,23 @@
                               <div className="sm:col-span-2 flex flex-wrap items-center gap-3 pt-1"><button type="submit" disabled={walletAdjustBusy || !adminData.customers?.length} className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-extrabold shadow-lg shadow-blue-950/40 disabled:opacity-50">{walletAdjustBusy ? 'Processing…' : walletAdjustDirection === 'credit' ? '+ Add customer funds' : '− Deduct customer funds'}</button>{walletAdjustMessage && <p className="text-xs text-slate-300">{walletAdjustMessage}</p>}</div>
                             </form>
                           </div>
+
+                          <section className="rounded-2xl border border-blue-400/20 bg-[#0B1730] p-4 sm:p-5 space-y-4">
+                            <div><div className="text-[10px] uppercase tracking-[.2em] text-blue-300 font-extrabold">Commercial controls</div><h2 className="text-lg sm:text-xl font-extrabold mt-1">Manual service pricing</h2><p className="text-xs text-slate-400 mt-1">Set a customer selling price for a specific country, service and operator. Your manual price overrides the automatic supplier-based price.</p></div>
+                            <form onSubmit={submitAdminPrice} className="rounded-xl border border-white/10 bg-[#071020] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <label className="text-xs text-slate-300 space-y-1.5"><span className="font-bold">Country</span><select value={priceCountry} onChange={(e)=>{setPriceCountry(e.target.value);setPriceOperator("");}} className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm text-white">{COUNTRIES.map((c)=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+                              <label className="text-xs text-slate-300 space-y-1.5"><span className="font-bold">Service</span><select value={priceService} onChange={(e)=>{setPriceService(e.target.value);setPriceOperator("");}} className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm text-white">{SERVICES.map((v)=><option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+                              <label className="text-xs text-slate-300 space-y-1.5"><span className="font-bold">Operator</span><select value={priceOperator} onChange={(e)=>setPriceOperator(e.target.value)} required className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm text-white"><option value="">Choose available operator</option>{(quotes.find((q)=>q.serviceId===priceService)?.operators || []).map((op)=><option key={op.operator} value={op.operator}>{op.operator.replace(/[-_]/g,' ')}</option>)}</select><span className="block text-[10px] text-slate-500">Operator choices use the currently loaded live quote for the selected country and service.</span></label>
+                              <label className="text-xs text-slate-300 space-y-1.5"><span className="font-bold">New selling price (GH₵)</span><input type="number" min="0.01" max="100000" step="0.01" value={priceAmount} onChange={(e)=>setPriceAmount(e.target.value)} required placeholder="e.g. 35.00" className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm text-white"/></label>
+                              <div className="sm:col-span-2 flex flex-wrap items-center gap-3"><button type="submit" disabled={priceBusy || !priceOperator} className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-extrabold disabled:opacity-50">{priceBusy ? "Saving…" : "Save customer price"}</button>{priceMessage && <p className="text-xs text-slate-300">{priceMessage}</p>}</div>
+                            </form>
+                            <div><h3 className="text-xs font-extrabold text-slate-300 mb-2">Saved manual prices ({adminPriceOverrides.length})</h3>{adminPriceOverrides.length ? <div className="overflow-x-auto"><table className="w-full text-left text-xs min-w-[480px]"><thead className="text-[10px] uppercase tracking-wider text-slate-500"><tr><th className="p-2">Country</th><th className="p-2">Service</th><th className="p-2">Operator</th><th className="p-2">Selling price</th></tr></thead><tbody>{adminPriceOverrides.map((item)=><tr key={item.country_code+"-"+item.service_id+"-"+item.operator} className="border-t border-white/[0.07]"><td className="p-2.5">{COUNTRIES.find((c)=>c.code===item.country_code)?.name || item.country_code}</td><td className="p-2.5 capitalize">{item.service_id}</td><td className="p-2.5 capitalize">{item.operator.replace(/[-_]/g," ")}</td><td className="p-2.5 font-bold text-blue-300">GH₵ {Number(item.price_ghs).toFixed(2)}</td></tr>)}</tbody></table></div> : <p className="text-xs text-slate-500">No manual prices have been saved yet.</p>}</div>
+                          </section>
                           <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="text-[10px] uppercase tracking-[.2em] text-blue-300 font-extrabold">Platform records</div><h2 className="text-lg font-extrabold mt-1">Operations overview</h2></div><span className="text-[10px] text-slate-500">Read-only data views</span></div>
                           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                             {['customers','orders','wallets','wallet_transactions','support_tickets'].map((key)=><section key={key} className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#101C32] to-[#080F1D] p-4 sm:p-5 overflow-hidden"><div className="flex items-center justify-between gap-2 mb-3"><h3 className="font-extrabold text-sm capitalize">{key.replaceAll('_',' ')}</h3><span className="text-[10px] text-slate-500">{Array.isArray(adminData[key]) ? adminData[key].length : 0} records</span></div>{Array.isArray(adminData[key]) && adminData[key].length ? <div className="overflow-x-auto"><table className="w-full text-left text-xs min-w-[440px]"><thead className="text-[10px] uppercase tracking-wider text-slate-500"><tr>{Object.keys(adminData[key][0]).slice(0,6).map(k=><th key={k} className="p-2 font-bold">{k.replaceAll('_',' ')}</th>)}</tr></thead><tbody>{adminData[key].slice(0,15).map((row,i)=><tr key={row.id || i} className="border-t border-white/[0.07] hover:bg-white/[0.025]">{Object.keys(adminData[key][0]).slice(0,6).map(k=><td key={k} className="p-2.5 text-slate-300 max-w-[180px] truncate">{typeof row[k] === 'object' ? JSON.stringify(row[k]) : String(row[k] ?? '—')}</td>)}</tr>)}</tbody></table></div> : <p className="text-xs text-slate-500 py-4">{adminData[key]?._error || 'No records returned.'}</p>}</section>)}
                           </div>
-                          <p className="text-[10px] text-slate-500 border-t border-white/10 pt-4">{adminData.note} • Wallet adjustments are restricted to the verified owner and recorded in the private audit log. Price editing and refund controls are not enabled yet.</p>
+                          <p className="text-[10px] text-slate-500 border-t border-white/10 pt-4">{adminData.note} • Wallet adjustments are restricted to the verified owner and recorded in the private audit log. Manual prices are owner-managed; refund controls are not enabled yet.</p>
                         </>}
                       </div>
                     </div>
