@@ -386,7 +386,23 @@
       const [orderFilter, setOrderFilter] = useState('all');
       const [busyId, setBusyId] = useState(null);
       const [orderClock, setOrderClock] = useState(Date.now());
+      const [activeOrder, setActiveOrder] = useState(null);
       useEffect(() => { const timer = setInterval(() => setOrderClock(Date.now()), 1000); return () => clearInterval(timer); }, []);
+      useEffect(() => {
+        if (page !== 'order-waiting' || !activeOrder?.id || !accessToken) return;
+        let stopped = false;
+        const check = async () => {
+          try {
+            const result = await workerFetch(`/api/orders/${encodeURIComponent(activeOrder.id)}`, accessToken);
+            if (stopped || !result.order) return;
+            setActiveOrder(result.order);
+            setOrders(previous => previous.map(item => item.id === result.order.id ? result.order : item));
+          } catch (error) { if (!stopped) console.warn('QuickMax SMS status check:', error.message); }
+        };
+        check();
+        const timer = window.setInterval(check, 8000);
+        return () => { stopped = true; window.clearInterval(timer); };
+      }, [page, activeOrder?.id, accessToken]);
       const [depositAmt, setDepositAmt] = useState('100');
       const [channel, setChannel] = useState('Mobile Money');
       const [payLoading, setPayLoading] = useState(false);
@@ -1508,9 +1524,11 @@
                               setBusyId('checkout');
                               try {
                                 const res = await workerFetch('/api/orders/virtual-number', accessToken, { method: 'POST', body: JSON.stringify({ countryCode: currentCountry.code, serviceId: currentService.id, operator: activeOperatorQuote?.operator, expectedPriceGhs: activeOperatorQuote?.priceGhs }) });
-                                await loadCustomerData(user.id, accessToken);
-                                notify(`Order ${res.order.reference} created.`);
-                                go('orders');
+                                setActiveOrder(res.order);
+                                setOrders(previous => [res.order, ...previous.filter(item => item.id !== res.order.id)]);
+                                go('order-waiting');
+                                loadCustomerData(user.id, accessToken).catch(() => {});
+                                notify(`Order ${res.order.reference} created. Waiting for SMS.`);
                               } catch (e) { notify(e.message || 'Unable to place order.'); } finally { setBusyId(null); }
                             }}
                             disabled={busyId === 'checkout' || !activeOperatorQuote}
@@ -1520,6 +1538,37 @@
                           </button>
                         </div>
                       </div>
+                    </CustomerGate>
+                  )}
+
+                  {page === 'order-waiting' && (
+                    <CustomerGate user={user} authLoading={authLoading} go={go}>
+                      {(() => {
+                        const order = activeOrder || orders[0];
+                        if (!order) return <div className="max-w-xl mx-auto px-4 py-12"><div className="qm-glass-card rounded-3xl p-7 text-center space-y-3"><h1 className="text-xl font-extrabold">Loading your order…</h1><p className="text-sm text-slate-400">Please wait while QuickMax retrieves your order details.</p><button onClick={() => go('orders')} className="px-4 py-2 rounded-xl bg-white/10 text-sm font-bold">Open My Orders</button></div></div>;
+                        const awaiting = !order.sms_code && ['pending','processing','completed'].includes(order.status);
+                        const age = Math.max(0, orderClock - new Date(order.created_at || Date.now()).getTime());
+                        const remaining = Math.max(0, Math.ceil((90000 - age) / 1000));
+                        const isWhatsApp = String(order.service_name || order.service || '').toLowerCase().includes('whatsapp');
+                        return <div className="max-w-2xl mx-auto px-4 py-7 sm:py-10 space-y-5">
+                          <section className="qm-page-hero qm-hero-orders rounded-3xl p-6 sm:p-8 text-center space-y-3">
+                            <div className="mx-auto w-16 h-16 rounded-2xl bg-blue-500/15 border border-blue-300/20 grid place-items-center text-3xl">{order.sms_code ? '✓' : '✉'}</div>
+                            <div className="qm-eyebrow">QUICKMAX ORDER TRACKING</div>
+                            <h1 className="text-2xl sm:text-3xl font-extrabold">{order.sms_code ? 'Your SMS code has arrived' : awaiting ? 'Waiting for your SMS' : 'Order update'}</h1>
+                            <p className="text-sm text-slate-300">{order.sms_code ? 'Your verification code is ready. Copy it and enter it in the selected service.' : awaiting ? 'Keep this page open. QuickMax automatically checks for your verification message.' : 'This order is no longer waiting for an SMS. View the latest order details below.'}</p>
+                            <span className={`inline-flex rounded-full px-3 py-1.5 text-[10px] font-extrabold uppercase ${order.sms_code ? 'bg-emerald-500/15 text-emerald-300' : awaiting ? 'bg-amber-500/15 text-amber-200' : 'bg-white/10 text-slate-300'}`}>{order.sms_code ? 'SMS received' : awaiting ? 'Awaiting SMS code' : String(order.status || 'updated').replaceAll('_',' ')}</span>
+                          </section>
+                          <section className="qm-glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+                            <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-3"><Flag code={order.country_code || 'GB'} className="w-12 h-8 rounded-md"/><div><div className="font-extrabold">{order.country_name || order.country_code || order.country || 'Country'} · {order.service_name || order.service || 'Virtual Number'}</div><div className="text-[10px] text-slate-500">Order {order.reference || order.id}</div></div></div><div className="text-right"><div className="text-[10px] text-slate-500">Paid</div><div className="font-extrabold">GH₵ {Number(order.amount || 0).toFixed(2)}</div></div></div>
+                            <div className="rounded-xl bg-[#071020] border border-white/10 p-4"><div className="text-[10px] uppercase tracking-wider text-slate-400">Your virtual number</div><div className="flex items-center justify-between gap-2 mt-2"><span className="font-mono text-xl font-extrabold break-all">{order.phone_number || 'Preparing your number…'}</span>{order.phone_number && <button onClick={() => copyOrderValue(order.phone_number,'Number')} className="px-3 py-2 rounded-lg bg-blue-500/15 text-blue-200 text-xs font-bold">Copy</button>}</div></div>
+                            <div className={`rounded-xl border p-4 ${order.sms_code ? 'border-emerald-400/25 bg-emerald-500/10' : 'border-blue-400/20 bg-blue-500/5'}`}><div className="text-[10px] uppercase tracking-wider text-slate-400">Verification code</div>{order.sms_code ? <div className="flex items-center justify-between gap-3 mt-2"><span className="font-mono text-3xl font-extrabold tracking-widest text-emerald-300">{order.sms_code}</span><button onClick={() => copyOrderValue(order.sms_code,'Verification code')} className="px-4 py-3 rounded-xl bg-emerald-500/15 text-emerald-200 text-xs font-extrabold">Copy code</button></div> : <p className="text-sm text-slate-300 mt-2">Your SMS code will appear here automatically as soon as it arrives.</p>}</div>
+                            {awaiting && <div className="rounded-xl bg-[#071020] border border-white/10 p-4 space-y-2"><div className="flex items-center justify-between text-xs"><span className="font-bold text-slate-200">Automatic order timeout</span><span className="font-mono text-blue-200">10:00</span></div><p className="text-[11px] text-slate-400">If no SMS arrives, QuickMax checks the supplier and automatically cancels and refunds eligible orders after 10 minutes.</p>{isWhatsApp && <p className="text-[11px] text-slate-400">After receiving your code, complete verification in WhatsApp. You can then enable two-step verification.</p>}</div>}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><button disabled={busyId === order.id || !awaiting} onClick={async () => { setBusyId(order.id); try { const result = await workerFetch(`/api/orders/${encodeURIComponent(order.id)}`,accessToken); if(result.order){setActiveOrder(result.order);setOrders(previous=>previous.map(item=>item.id===result.order.id?result.order:item));} notify(result.order?.sms_code?'SMS code received!':'Order checked. Still waiting for SMS.'); } catch(e){notify(e.message || 'Unable to refresh SMS.');} finally{setBusyId(null);} }} className="rounded-xl bg-[#1E6BFF] py-3.5 text-sm font-extrabold disabled:opacity-50">{busyId===order.id?'Checking…':'↻ Check for SMS'}</button>
+                            {awaiting && <button disabled={busyId===order.id || remaining>0} onClick={async()=>{if(!window.confirm('Cancel this order? QuickMax will credit your wallet immediately, then request cancellation from 5SIM.'))return;setBusyId(order.id);try{const result=await workerFetch(`/api/orders/${encodeURIComponent(order.id)}/cancel`,accessToken,{method:'POST'});const refreshed=await workerFetch(`/api/orders/${encodeURIComponent(order.id)}`,accessToken).catch(()=>null);if(refreshed?.order)setActiveOrder(refreshed.order);await loadCustomerData(user.id,accessToken);notify(result.message||'Refund credited to your wallet.');}catch(e){await loadCustomerData(user.id,accessToken).catch(()=>{});notify(e.message||'Unable to process refund.');}finally{setBusyId(null);}}} className="rounded-xl border border-amber-300/30 bg-amber-400/10 py-3.5 text-sm font-extrabold text-amber-200 disabled:opacity-50">{busyId===order.id?'Processing…':remaining>0?`Cancel available in ${remaining}s`:'Cancel & get instant refund'}</button>}</div>
+                            <div className="flex flex-wrap justify-center gap-3 pt-1"><button onClick={()=>go('orders')} className="text-xs font-bold text-blue-300">View all my orders →</button><button onClick={()=>go('services')} className="text-xs font-bold text-slate-400">Order another number</button></div>
+                          </section>
+                        </div>;
+                      })()}
                     </CustomerGate>
                   )}
 
