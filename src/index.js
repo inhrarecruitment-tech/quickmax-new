@@ -141,6 +141,51 @@ async function getAdminOverview(request, env) {
   });
 }
 
+
+async function adjustCustomerWallet(request, env) {
+  const owner = await getAdminUser(request, env);
+  let body;
+  try { body = await request.json(); }
+  catch { throw new Error("Invalid request body."); }
+
+  const targetUserId = String(body.targetUserId || "").trim();
+  const direction = String(body.direction || "").trim();
+  const reason = String(body.reason || "").trim();
+  const requestId = String(body.requestId || "").trim();
+  const amount = Number(body.amount);
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId)) {
+    throw new Error("Select a valid customer account.");
+  }
+  if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) {
+    throw new Error("Enter a valid amount with up to 2 decimal places.");
+  }
+  if (direction !== "credit" && direction !== "debit") {
+    throw new Error("Choose credit or debit.");
+  }
+  if (reason.length < 5 || reason.length > 500) {
+    throw new Error("Enter a reason between 5 and 500 characters.");
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+    throw new Error("Invalid adjustment request. Please try again.");
+  }
+
+  const reference = "QM-OWNER-ADJUST-" + requestId;
+  const result = await db(env, "rpc/owner_adjust_wallet", {
+    method: "POST",
+    body: JSON.stringify({
+      p_target_user_id: targetUserId,
+      p_actor_user_id: owner.id,
+      p_amount: amount,
+      p_direction: direction,
+      p_reason: reason,
+      p_reference: reference
+    })
+  });
+
+  return json({ success: true, adjustment: result });
+}
+
 async function getUser(request, env) {
   const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
 
@@ -732,6 +777,10 @@ export default {
     try {
       if (request.method === "OPTIONS") {
         return new Response(null, { headers: corsHeaders });
+      }
+
+      if (url.pathname === "/api/admin/wallet-adjust" && request.method === "POST") {
+        return await adjustCustomerWallet(request, env);
       }
 
       if (url.pathname === "/api/admin/overview" && request.method === "GET") {
