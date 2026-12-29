@@ -415,6 +415,15 @@
       const [installOpen, setInstallOpen] = useState(false);
       const [installTab, setInstallTab] = useState('android');
       const [deferredPrompt, setDeferredPrompt] = useState(null);
+      const [messageTitle, setMessageTitle] = useState("");
+      const [messageBody, setMessageBody] = useState("");
+      const [messageTarget, setMessageTarget] = useState("all");
+      const [messageCustomerId, setMessageCustomerId] = useState("");
+      const [messageChannel, setMessageChannel] = useState("push");
+      const [messageBusy, setMessageBusy] = useState(false);
+      const [messageResult, setMessageResult] = useState("");
+      const [messageHistory, setMessageHistory] = useState([]);
+      const [customerPushActive, setCustomerPushActive] = useState(false);
       const [adminData, setAdminData] = useState(null);
       const [adminCustomerQuery, setAdminCustomerQuery] = useState("");
       const [adminSelectedCustomerId, setAdminSelectedCustomerId] = useState("");
@@ -592,7 +601,45 @@
         finally { setAdminMomoAction(''); }
       };
 
-            const loadAdminData = async () => {
+            const enableCustomerBrowserAlerts = async () => {
+        try {
+          if (!( "serviceWorker" in navigator) || !( "PushManager" in window) || !( "Notification" in window)) throw new Error("This browser does not support background alerts. Use Chrome on Android or Safari on iPhone.");
+          if (!accessToken) throw new Error("Please sign in first.");
+          const permission = await Notification.requestPermission();
+          if (permission !== "granted") throw new Error("Allow QuickMax notifications in your browser settings.");
+          const registration = await navigator.serviceWorker.ready;
+          const keyResult = await workerFetch("/api/push/public-key", accessToken);
+          if (!keyResult.publicKey) throw new Error("QuickMax push keys are not configured.");
+          const normalized = keyResult.publicKey.replace(/-/g, "+").replace(/_/g, "/");
+          const raw = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+          const applicationServerKey = Uint8Array.from(raw, c => c.charCodeAt(0));
+          let subscription = await registration.pushManager.getSubscription();
+          if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+          await workerFetch("/api/push/subscribe", accessToken, { method: "POST", body: JSON.stringify({ subscription: subscription.toJSON() }) });
+          setCustomerPushActive(true);
+          notify("QuickMax notifications are enabled on this device.");
+        } catch (error) { notify(error.message || "Unable to enable notifications."); }
+      };
+      const loadMessageHistory = async () => {
+        try { const result = await workerFetch("/api/admin/messages", accessToken); setMessageHistory(result.messages || []); }
+        catch (error) { setMessageResult(error.message || "Unable to load message history."); }
+      };
+      const sendCustomerMessage = async (e) => {
+        e.preventDefault();
+        setMessageBusy(true); setMessageResult("");
+        try {
+          const result = await workerFetch("/api/admin/messages", accessToken, {
+            method: "POST",
+            body: JSON.stringify({ title: messageTitle, message: messageBody, target: messageTarget, customerId: messageCustomerId, channel: messageChannel })
+          });
+          setMessageResult("Sent request. Customers: " + result.recipients + ". Push accepted: " + (result.push?.accepted || 0) + ", failed: " + (result.push?.failed || 0) + ". Email accepted: " + (result.email?.accepted || 0) + ", failed: " + (result.email?.failed || 0) + ". Provider acceptance does not confirm the message was seen.");
+          setMessageTitle(""); setMessageBody("");
+          await loadMessageHistory();
+        } catch (error) { setMessageResult(error.message || "Unable to send message."); }
+        finally { setMessageBusy(false); }
+      };
+
+      const loadAdminData = async () => {
         if (!user || user.email?.toLowerCase() !== 'inhra.recruitment@gmail.com') {
           setAdminError('Administrator access is not authorized.');
           return;
@@ -1199,6 +1246,20 @@
                         {adminError && <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">{adminError}</div>}
                         {adminLoading && !adminData && <div className="rounded-2xl border border-white/10 bg-[#0A1427] p-8 text-sm text-slate-300">Loading secure owner data…</div>}
                         {adminData && <>
+                          <section className="qm-admin-panel p-4 sm:p-5 space-y-4 border border-blue-400/20">
+                            <div><div className="text-[10px] uppercase tracking-[.2em] text-blue-300 font-extrabold">Owner-only communications</div><h2 className="text-lg sm:text-xl font-extrabold mt-1">Customer Messaging Centre</h2><p className="text-xs text-slate-400 mt-1">Send service updates to opted-in devices or one selected customer. Email requires a verified Resend sender.</p></div>
+                            <form onSubmit={sendCustomerMessage} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <label className="text-xs text-slate-300 space-y-1.5"><span className="font-bold">Audience</span><select value={messageTarget} onChange={e=>setMessageTarget(e.target.value)} className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3"><option value="all">All customers</option><option value="individual">One customer</option></select></label>
+                              {messageTarget === "individual" && <label className="text-xs text-slate-300 space-y-1.5"><span className="font-bold">Select customer</span><select required value={messageCustomerId} onChange={e=>setMessageCustomerId(e.target.value)} className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3"><option value="">Choose customer</option>{(adminData.customers||[]).map(c=><option key={c.id} value={c.id}>{c.full_name || c.email} — {c.email}</option>)}</select></label>}
+                              <label className="text-xs text-slate-300 space-y-1.5"><span className="font-bold">Delivery method</span><select value={messageChannel} onChange={e=>setMessageChannel(e.target.value)} className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3"><option value="push">Phone notification (opt-in devices)</option><option value="email">Email</option><option value="both">Phone + email</option></select></label>
+                              <label className="text-xs text-slate-300 space-y-1.5 sm:col-span-2"><span className="font-bold">Notification title</span><input required maxLength="90" value={messageTitle} onChange={e=>setMessageTitle(e.target.value)} placeholder="QuickMax service update" className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3"/></label>
+                              <label className="text-xs text-slate-300 space-y-1.5 sm:col-span-2"><span className="font-bold">Message</span><textarea required maxLength="500" rows="3" value={messageBody} onChange={e=>setMessageBody(e.target.value)} placeholder="Write your customer update…" className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3"/></label>
+                              <div className="sm:col-span-2 flex flex-wrap gap-2 items-center"><button type="submit" disabled={messageBusy || !messageTitle.trim() || !messageBody.trim() || (messageTarget==="individual" && !messageCustomerId)} className="px-5 py-3 rounded-xl bg-blue-600 text-sm font-extrabold disabled:opacity-50">{messageBusy ? "Sending…" : "Send customer message"}</button><button type="button" onClick={loadMessageHistory} className="px-4 py-3 rounded-xl bg-white/10 border border-white/10 text-xs font-bold">Refresh history</button></div>
+                            </form>
+                            {messageResult && <p className="rounded-xl border border-blue-400/20 bg-blue-500/10 p-3 text-xs text-blue-100">{messageResult}</p>}
+                            <div className="border-t border-white/10 pt-3"><h3 className="text-xs font-extrabold mb-2">Recent message history</h3>{messageHistory.length ? <div className="space-y-2 max-h-64 overflow-y-auto">{messageHistory.map(m=><div key={m.id} className="rounded-xl bg-[#071020] border border-white/10 p-3 text-xs"><div className="flex flex-wrap justify-between gap-2"><b>{m.title}</b><span className="text-slate-500">{new Date(m.created_at).toLocaleString()}</span></div><p className="text-slate-400 mt-1">{m.target_type} · {m.channel} · {m.recipient_count} customers</p><p className="text-slate-400 mt-1">Push accepted {m.push_accepted}, failed {m.push_failed} · Email accepted {m.email_accepted}, failed {m.email_failed}</p></div>)}</div> : <p className="text-xs text-slate-500">No messages loaded yet. Tap Refresh history.</p>}</div>
+                            <p className="text-[10px] text-amber-200/80">Use this for important service updates, not unsolicited marketing. Email delivery requires RESEND_API_KEY and a verified RESEND_FROM_EMAIL. Push works only for customers who enabled it.</p>
+                          </section>
                           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
                             {[
                               {label:'Registered customers',value:adminData.customers?.length ?? 0,sub:'Latest 100 accounts',icon:'users'},
@@ -1577,6 +1638,12 @@
                   {page === 'settings' && (
                     <CustomerGate user={user} authLoading={authLoading} go={go}>
                       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <section className="qm-glass-card rounded-2xl p-6 space-y-3">
+                          <h2 className="font-bold">QuickMax Notifications</h2>
+                          <p className="text-xs text-slate-400">Enable notifications on this phone to receive important QuickMax account and service updates, including when the app is closed where your browser supports background push.</p>
+                          <button type="button" onClick={enableCustomerBrowserAlerts} className="px-4 py-3 rounded-xl bg-[#1E6BFF] text-xs font-bold">{customerPushActive ? "Notifications enabled" : "Enable phone notifications"}</button>
+                          <p className="text-[10px] text-slate-500">You can disable notifications later in your browser or phone settings. Availability depends on browser and device settings.</p>
+                        </section>
                         <form onSubmit={async (e) => { e.preventDefault(); if (!supabaseClient) return; const { error } = await supabaseClient.auth.updateUser({ data: { full_name: setName.trim() } }); notify(error ? error.message : 'Profile updated.'); }} className="qm-glass-card rounded-2xl p-6 space-y-3">
                           <h2 className="font-bold">Personal Info</h2>
                           <input value={setName} onChange={(e) => setSetName(e.target.value)} placeholder="Full Name" className="w-full px-3.5 py-2.5 rounded-xl bg-[#050811] border border-white/10" />
