@@ -1192,26 +1192,14 @@
                     </div>
                   </div>
                                     {menuOpen && (
-                    <div className="lg:hidden bg-[#071022] border-t border-white/10 p-3 grid grid-cols-2 gap-2">
-                      {[['home', 'Home'], ...navItems.map((n) => [n.key, n.label])].map(([k, l]) => (
-                        <button key={k} onClick={() => go(k)} className={`p-2.5 rounded-xl text-xs font-bold text-left ${page === k ? 'bg-[#1E6BFF]' : 'bg-white/5 text-slate-300'}`}>{l}</button>
-                      ))}
-                      {user && (
-                        <button
-                          onClick={async () => {
-                            const { error } = await supabaseClient.auth.signOut();
-                            if (error) {
-                              notify(error.message);
-                              return;
-                            }
-                            go('home');
-                            notify('Signed out successfully.');
-                          }}
-                          className="col-span-2 p-3 rounded-xl bg-rose-500/15 text-rose-300 text-xs font-bold text-left"
-                        >
-                          Sign Out
-                        </button>
-                      )}
+                    <div className="lg:hidden bg-[#071022] border-t border-white/10 p-3 space-y-3">
+                      <div className="grid grid-cols-2 gap-2">
+                        <button onClick={() => { setMenuOpen(false); setInstallOpen(true); }} className="p-3 rounded-xl bg-blue-500/10 border border-blue-400/20 text-blue-200 text-xs font-bold text-left"><Icon name="download" className="w-4 h-4 inline mr-2"/>Install QuickMax</button>
+                        <button onClick={() => { setMenuOpen(false); go('support'); }} className="p-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-xs font-bold text-left"><Icon name="life-buoy" className="w-4 h-4 inline mr-2"/>Help centre</button>
+                        {user && <button onClick={() => { setMenuOpen(false); go('settings'); }} className="p-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-xs font-bold text-left"><Icon name="user-round" className="w-4 h-4 inline mr-2"/>Account settings</button>}
+                        <button onClick={() => { setMenuOpen(false); go(user ? 'dashboard' : 'home'); }} className="p-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-xs font-bold text-left"><Icon name="house" className="w-4 h-4 inline mr-2"/> {user ? 'Dashboard' : 'Home'}</button>
+                      </div>
+                      {user && <button onClick={async () => { const { error } = await supabaseClient.auth.signOut(); if (error) { notify(error.message); return; } setMenuOpen(false); go('home'); notify('Signed out successfully.'); }} className="w-full p-3 rounded-xl bg-rose-500/10 border border-rose-400/15 text-rose-300 text-xs font-bold text-left"><Icon name="log-out" className="w-4 h-4 inline mr-2"/>Sign out of QuickMax</button>}
                     </div>
                   )}
                 </header>
