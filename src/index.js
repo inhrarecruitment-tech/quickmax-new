@@ -1492,6 +1492,16 @@ async function scheduledRefunds(env) {
       const ageMs = Number.isFinite(createdAt) ? Date.now() - createdAt : 0;
 
       if (ageMs >= 10 * 60 * 1000) {
+        // Make one final supplier check at the ten-minute boundary so a code
+        // that arrived just before expiry is not refunded accidentally.
+        await refreshSupplierOrder(order, env);
+        const latestRows = await db(
+          env,
+          `orders?id=eq.${encodeURIComponent(order.id)}&select=refunded_at,sms_code,status`
+        );
+        const latest = latestRows?.[0];
+        if (!latest || latest.refunded_at || latest.sms_code) continue;
+
         // Automatic ten-minute refund. The RPC is row-locked and idempotent.
         await db(env, "rpc/refund_quickmax_order", {
           method: "POST",
