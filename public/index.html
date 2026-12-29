@@ -1902,13 +1902,24 @@
               <button onClick={() => go('admin')} className="text-xs font-extrabold text-blue-300">⚙ Master Admin</button>
               <button onClick={() => go('dashboard')} className="text-xs font-bold text-slate-400">Customer View</button>
             </nav>
-          ) : (
-            <nav className="lg:hidden fixed bottom-0 inset-x-0 qm-glass border-t border-white/10 grid grid-cols-5 h-16 z-40 pb-safe">
-              {[['home', 'Home'], ['services', 'Buy'], ['orders', 'Orders'], ['wallet', 'Wallet'], ['support', 'Help']].map(([k, l]) => (
-                <button key={k} onClick={() => go(k)} className={`text-[11px] font-bold ${page === k ? 'text-[#60A5FA]' : 'text-slate-400'}`}>{l}</button>
-              ))}
+          ) : !['home','auth'].includes(page) ? (
+            <nav aria-label="QuickMax mobile navigation" className="lg:hidden fixed bottom-0 inset-x-0 qm-glass border-t border-white/10 grid grid-cols-6 h-[68px] z-40 pb-safe">
+              {[
+                ['dashboard', '⌂', 'Home'],
+                ['services', '＋', 'Buy'],
+                ['orders', '▤', 'Orders'],
+                ['wallet', '◈', 'Wallet'],
+                ['support', '?', 'Help'],
+                ['settings', '⚙', 'Account']
+              ].map(([k, symbol, label]) => {
+                const active = page === k || (['marketplace','operators','order'].includes(page) && k === 'services') || (page === 'order-waiting' && k === 'orders');
+                return <button key={k} aria-current={active ? 'page' : undefined} onClick={() => go(k)} className={`flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition ${active ? 'text-[#60A5FA]' : 'text-slate-400 hover:text-white'}`}>
+                  <span className={`w-8 h-7 rounded-lg flex items-center justify-center text-base ${active ? 'bg-blue-500/15' : ''}`}>{symbol}</span>
+                  <span>{label}</span>
+                </button>;
+              })}
             </nav>
-          )}
+          ) : null}
 
           {toast && <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 qm-glass-card px-4 py-3 rounded-xl text-xs font-semibold">{toast}</div>}
         </div>
