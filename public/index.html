@@ -11,7 +11,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="/icons/icon.svg" />
+  <meta name="description" content="QuickMax makes virtual numbers and digital services easier to access. Manage orders, wallet payments and customer support in one place." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -592,9 +593,21 @@
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
         if (isIos) setInstallTab('ios');
         const onBip = (e) => { e.preventDefault(); setDeferredPrompt(e); };
+        const onInstalled = () => {
+          setDeferredPrompt(null);
+          setInstallOpen(false);
+          notify('QuickMax has been installed on your device.');
+        };
         window.addEventListener('beforeinstallprompt', onBip);
+        window.addEventListener('appinstalled', onInstalled);
 
-        if (!supabaseClient) { setAuthLoading(false); return () => window.removeEventListener('beforeinstallprompt', onBip); }
+        if (!supabaseClient) {
+          setAuthLoading(false);
+          return () => {
+            window.removeEventListener('beforeinstallprompt', onBip);
+            window.removeEventListener('appinstalled', onInstalled);
+          };
+        }
 
         supabaseClient.auth.getSession().then(({ data }) => {
           const s = data.session;
@@ -628,6 +641,7 @@
 
         return () => {
           window.removeEventListener('beforeinstallprompt', onBip);
+          window.removeEventListener('appinstalled', onInstalled);
           sub.subscription.unsubscribe();
         };
       }, []);
@@ -659,9 +673,11 @@
 
       const triggerInstall = async () => {
         if (deferredPrompt) {
-          await deferredPrompt.prompt();
-          await deferredPrompt.userChoice;
+          const promptEvent = deferredPrompt;
           setDeferredPrompt(null);
+          await promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          if (choice?.outcome === 'accepted') notify('QuickMax installation started.');
         } else {
           setInstallTab(isIos ? 'ios' : 'android');
           setInstallOpen(true);
@@ -1315,6 +1331,30 @@
                     <div className="qm-glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div><div className="text-xs font-bold text-[#60A5FA] uppercase">Progressive Web App &bull; {platform}</div><h2 className="text-lg font-extrabold">Install QuickMax App on Android or iPhone</h2><p className="text-xs text-slate-400">{isIos ? 'On iPhone: open QuickMax in Safari, tap Share, then select Add to Home Screen.' : 'Install directly from your browser—not an App Store or Play Store app.'}</p></div>
                       <div className="flex gap-2 shrink-0"><button onClick={triggerInstall} className="px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold">Install App</button><button onClick={() => setInstallOpen(true)} className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Install Guide</button></div>
+                    </div>
+                  </section>
+
+                  <section className="max-w-7xl mx-auto px-4 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                      <div><div className="text-xs font-extrabold tracking-widest text-[#60A5FA] uppercase">QuickMax services</div><h2 className="text-2xl font-extrabold mt-1">Everything in one place</h2><p className="text-sm text-slate-400 mt-2">Choose a service, manage your balance and get help whenever you need it.</p></div>
+                      <button onClick={() => go('support')} className="text-sm font-bold text-[#60A5FA] text-left">Visit Support Centre &rarr;</button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="qm-glass-card rounded-2xl p-5 space-y-4">
+                        <div className="flex items-center justify-between"><span className="w-11 h-11 rounded-xl bg-blue-500/15 text-blue-300 grid place-items-center"><Icon name="globe" className="w-5 h-5"/></span><span className="text-[10px] font-extrabold tracking-wide text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">AVAILABLE</span></div>
+                        <div><h3 className="font-extrabold text-lg">Virtual Numbers</h3><p className="text-xs text-slate-400 leading-relaxed mt-1">Browse supported countries and services, compare live availability and place an order.</p></div>
+                        <button onClick={() => go('services')} className="w-full py-3 rounded-xl bg-[#1E6BFF] font-bold text-sm">Explore Numbers</button>
+                      </div>
+                      <div className="qm-glass-card rounded-2xl p-5 space-y-4">
+                        <div className="flex items-center justify-between"><span className="w-11 h-11 rounded-xl bg-sky-500/15 text-sky-300 grid place-items-center"><Icon name="wallet" className="w-5 h-5"/></span><span className="text-[10px] font-extrabold tracking-wide text-blue-300 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-full">CUSTOMER WALLET</span></div>
+                        <div><h3 className="font-extrabold text-lg">Wallet &amp; Payments</h3><p className="text-xs text-slate-400 leading-relaxed mt-1">Fund your QuickMax wallet through supported Paystack payment methods and review transactions.</p></div>
+                        <button onClick={() => user ? go('wallet') : go('auth','login')} className="w-full py-3 rounded-xl bg-white/5 border border-white/15 font-bold text-sm">Open My Wallet</button>
+                      </div>
+                      <div className="qm-glass-card rounded-2xl p-5 space-y-4">
+                        <div className="flex items-center justify-between"><span className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-300 grid place-items-center"><Icon name="phone" className="w-5 h-5"/></span><span className="text-[10px] font-extrabold tracking-wide text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-full">COMING SOON</span></div>
+                        <div><h3 className="font-extrabold text-lg">Ghana Data &amp; Airtime</h3><p className="text-xs text-slate-400 leading-relaxed mt-1">MTN Ghana, Telecel Ghana and AT Ghana options will appear here when the service is activated.</p></div>
+                        <button onClick={() => go('data-airtime')} className="w-full py-3 rounded-xl bg-white/5 border border-white/15 font-bold text-sm">View Service Updates</button>
+                      </div>
                     </div>
                   </section>
 
