@@ -859,7 +859,13 @@
           return;
         }
         setAdminLoading(true); setAdminError('');
-        try { setAdminData(await workerFetch('/api/admin/overview', accessToken)); await loadAdminMomoDeposits(); await loadMessageHistory(); }
+        try {
+          const overviewPromise = workerFetch('/api/admin/overview', accessToken);
+          const momoPromise = loadAdminMomoDeposits();
+          const messagesPromise = loadMessageHistory();
+          const [overview] = await Promise.all([overviewPromise, momoPromise, messagesPromise]);
+          setAdminData(overview);
+        }
         catch (e) { setAdminError(e.message || 'Unable to load admin data.'); }
         finally { setAdminLoading(false); }
       };
