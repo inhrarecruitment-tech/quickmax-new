@@ -1298,16 +1298,21 @@ async function createVirtualNumber(request, env) {
 }
 
 async function getOrder(orderId, user, env) {
-  const rows = await db(
+  let rows = await db(
     env,
     `orders?id=eq.${encodeURIComponent(orderId)}&user_id=eq.${user.id}&select=*`
   );
 
-  const order = rows?.[0];
+  let order = rows?.[0];
   if (!order) return json({ error: "Order not found." }, 404);
 
   if (order.supplier_reference && !order.refunded_at) {
     await refreshSupplierOrder(order, env);
+    rows = await db(
+      env,
+      `orders?id=eq.${encodeURIComponent(orderId)}&user_id=eq.${user.id}&select=*`
+    );
+    order = rows?.[0] || order;
   }
 
   return json({ success: true, order });
@@ -1328,7 +1333,8 @@ async function refreshSupplierOrder(order, env) {
   const code = sms.find((item) => item?.code)?.code || null;
   const status = String(data.status || "").toUpperCase();
 
-  if (code && !order.sms_code) {
+  // A real SMS code is the only condition that completes a verification order.
+  if (code) {
     await db(
       env,
       `orders?id=eq.${order.id}`,
@@ -1344,7 +1350,9 @@ async function refreshSupplierOrder(order, env) {
       }
     );
 
-    await notifyQuickMaxCustomer(env, order.user_id, "Virtual number ready", "Your QuickMax virtual number order has received an SMS code. Open My Orders to view it securely.", "quickmax-order-completed");
+    if (!order.sms_code) {
+      await notifyQuickMaxCustomer(env, order.user_id, "Your verification code has arrived", "Your QuickMax SMS code is ready. Open My Orders to copy it securely.", "quickmax-order-completed");
+    }
     return;
   }
 
@@ -1358,29 +1366,11 @@ async function refreshSupplierOrder(order, env) {
       }),
     });
     await notifyQuickMaxCustomer(env, order.user_id, "Order refunded", "Your QuickMax order was cancelled or timed out by the supplier. The refund has been processed to your wallet.", "quickmax-order-refunded");
-
     return;
   }
 
-  if (status === "RECEIVED") {
-    await db(
-      env,
-      `orders?id=eq.${order.id}`,
-      {
-        method: "PATCH",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({
-          provider_status: status,
-          status: "completed",
-          updated_at: new Date().toISOString(),
-        }),
-      }
-    );
-    if (order.status !== "completed") await notifyQuickMaxCustomer(env, order.user_id, "Order completed", "Your QuickMax virtual number order is complete. Open My Orders to view its status.", "quickmax-order-completed");
-
-    return;
-  }
-
+  // 5SIM's RECEIVED state alone is not proof that an SMS code was delivered.
+  // Keep the order processing until an actual code is present.
   await db(
     env,
     `orders?id=eq.${order.id}`,
@@ -1389,12 +1379,12 @@ async function refreshSupplierOrder(order, env) {
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         provider_status: status || "PENDING",
+        status: "processing",
         updated_at: new Date().toISOString(),
       }),
     }
   );
 }
-
 async function cancelOrder(orderId, user, env) {
   const rows = await db(
     env,
@@ -1452,17 +1442,17 @@ async function cancelOrder(orderId, user, env) {
 }
 
 async function scheduledRefunds(env) {
+  // Include legacy false-completed rows so they can be reconciled with 5SIM.
   const orders = await db(
     env,
-    "orders?status=in.(pending,processing)&supplier_reference=not.is.null&sms_code=is.null&refunded_at=is.null&select=*&limit=50"
+    "orders?status=in.(pending,processing,completed)&supplier_reference=not.is.null&sms_code=is.null&refunded_at=is.null&select=*&limit=50"
   );
 
   for (const order of orders || []) {
     try {
       await refreshSupplierOrder(order, env);
     } catch {
-      // Leave the order pending. A temporary failure is never proof
-      // that a supplier activation was cancelled.
+      // A supplier/API error is never proof that an activation was cancelled.
     }
   }
 }
