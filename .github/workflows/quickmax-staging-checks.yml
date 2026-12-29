@@ -1,0 +1,39 @@
+name: QuickMax staging checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [truesms-rebuild-staging]
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    name: Worker and PWA static checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check Cloudflare Worker JavaScript syntax
+        run: node --check src/index.js
+
+      - name: Check service worker JavaScript syntax
+        run: node --check public/sw.js
+
+      - name: Validate PWA manifest JSON
+        run: node -e "JSON.parse(require('fs').readFileSync('public/manifest.webmanifest', 'utf8')); console.log('PWA manifest is valid JSON')"
+
+      - name: Confirm required application files exist
+        run: |
+          test -s public/index.html
+          test -s public/manifest.webmanifest
+          test -s public/sw.js
+          test -s public/icons/icon.svg
