@@ -266,6 +266,125 @@ async function notifyOwnerNewMomoDeposit(env, deposit, payment, user) {
   if (!response.ok) throw new Error("Email notification provider rejected the request: " + (await response.text()).slice(0,300));
 }
 
+
+function b64urlToBytes(value) {
+  const normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+}
+function bytesToB64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function joinBytes(...parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let offset = 0;
+  for (const part of parts) { out.set(part, offset); offset += part.length; }
+  return out;
+}
+async function hkdf(secret, salt, info, length) {
+  const key = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, length * 8));
+}
+async function createVapidAuthorization(endpoint, env) {
+  const publicKey = b64urlToBytes(env.VAPID_PUBLIC_KEY);
+  const privateKey = b64urlToBytes(env.VAPID_PRIVATE_KEY);
+  if (publicKey.length !== 65 || privateKey.length !== 32) throw new Error("VAPID keys are not configured correctly.");
+  const jwk = {
+    kty: "EC", crv: "P-256",
+    x: bytesToB64url(publicKey.slice(1, 33)),
+    y: bytesToB64url(publicKey.slice(33, 65)),
+    d: bytesToB64url(privateKey), ext: true
+  };
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const audience = new URL(endpoint).origin;
+  const encode = value => bytesToB64url(new TextEncoder().encode(JSON.stringify(value)));
+  const unsigned = encode({ typ: "JWT", alg: "ES256" }) + "." + encode({
+    aud: audience, exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60,
+    sub: "mailto:inhra.recruitment@gmail.com"
+  });
+  const signature = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned)));
+  return "vapid t=" + unsigned + "." + bytesToB64url(signature) + ", k=" + env.VAPID_PUBLIC_KEY;
+}
+async function encryptWebPush(subscription, payload) {
+  const uaPublic = b64urlToBytes(subscription.p256dh);
+  const authSecret = b64urlToBytes(subscription.auth);
+  if (uaPublic.length !== 65 || authSecret.length !== 16) throw new Error("Invalid push subscription keys.");
+  const uaKey = await crypto.subtle.importKey("raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const serverKeys = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, serverKeys.privateKey, 256));
+  const serverPublic = new Uint8Array(await crypto.subtle.exportKey("raw", serverKeys.publicKey));
+  const keyInfo = joinBytes(new TextEncoder().encode("WebPush: info\0"), uaPublic, serverPublic);
+  const ikm = await hkdf(shared, authSecret, keyInfo, 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(ikm, salt, new TextEncoder().encode("Content-Encoding: aes128gcm\0"), 16);
+  const nonce = await hkdf(ikm, salt, new TextEncoder().encode("Content-Encoding: nonce\0"), 12);
+  const plain = joinBytes(new TextEncoder().encode(JSON.stringify(payload)), new Uint8Array([2]));
+  const aesKey = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["encrypt"]);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, aesKey, plain));
+  const header = new Uint8Array(21);
+  header.set(salt, 0);
+  new DataView(header.buffer).setUint32(16, 4096, false);
+  header[20] = serverPublic.length;
+  return joinBytes(header, serverPublic, cipher);
+}
+async function sendWebPush(subscription, payload, env) {
+  const body = await encryptWebPush(subscription, payload);
+  const authorization = await createVapidAuthorization(subscription.endpoint, env);
+  return fetch(subscription.endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: authorization,
+      "Content-Type": "application/octet-stream",
+      "Content-Encoding": "aes128gcm",
+      "TTL": "86400",
+      "Urgency": "high"
+    },
+    body
+  });
+}
+async function registerPushSubscription(request, env) {
+  const user = await getUser(request, env);
+  let body;
+  try { body = await request.json(); } catch { throw new Error("Invalid push subscription."); }
+  const sub = body.subscription || {};
+  const endpoint = String(sub.endpoint || "");
+  const p256dh = String(sub.keys?.p256dh || "");
+  const auth = String(sub.keys?.auth || "");
+  if (!endpoint.startsWith("https://") || endpoint.length > 2048 || p256dh.length < 80 || auth.length < 20) {
+    throw new Error("The browser returned an invalid push subscription. Please try again.");
+  }
+  await db(env, "quickmax_push_subscriptions?on_conflict=endpoint", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ user_id: user.id, endpoint, p256dh, auth, updated_at: new Date().toISOString() })
+  });
+  return json({ success: true, message: "This device is registered for QuickMax alerts." });
+}
+async function sendOwnerPushNotification(env, payload) {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return;
+  let subscriptions = [];
+  try {
+    subscriptions = await db(env, "quickmax_push_subscriptions?user_id=eq." + encodeURIComponent(QUICKMAX_OWNER_USER_ID) + "&select=id,endpoint,p256dh,auth");
+  } catch (error) {
+    console.error("QuickMax push subscription lookup failed:", error.message);
+    return;
+  }
+  await Promise.all((subscriptions || []).map(async sub => {
+    try {
+      const response = await sendWebPush(sub, payload, env);
+      if (response.status === 404 || response.status === 410) {
+        await db(env, "quickmax_push_subscriptions?id=eq." + encodeURIComponent(sub.id), { method: "DELETE" });
+      } else if (!response.ok) {
+        console.error("QuickMax push provider returned", response.status, (await response.text()).slice(0, 180));
+      }
+    } catch (error) {
+      console.error("QuickMax push delivery failed:", error.message);
+    }
+  }));
+}
+
 async function createMomoDeposit(request, env) {
   const user = await getUser(request, env);
   let body;
@@ -332,6 +451,15 @@ async function createMomoDeposit(request, env) {
       method: "DELETE", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY }
     }).catch(() => {});
     throw error;
+  }
+  try {
+    await sendOwnerPushNotification(env, {
+      title: "QuickMax: New MoMo deposit",
+      body: "A customer submitted a " + "GH₵ " + claimedAmount.toFixed(2) + " " + network.toUpperCase() + " receipt. Tap to review.",
+      url: "/"
+    });
+  } catch (pushError) {
+    console.error("QuickMax owner push notification failed:", pushError.message);
   }
   try {
     await notifyOwnerNewMomoDeposit(env, deposit, { claimed_amount: claimedAmount, network }, user);
@@ -1189,6 +1317,14 @@ export default {
 
       if (url.pathname === "/api/payments/paystack/webhook" && request.method === "POST") {
         return await handlePaystackWebhook(request, env);
+      }
+
+      if (url.pathname === "/api/push/public-key" && request.method === "GET") {
+        if (!env.VAPID_PUBLIC_KEY) return json({ success: false, error: "Push notifications are not configured yet." }, 503);
+        return json({ success: true, publicKey: env.VAPID_PUBLIC_KEY });
+      }
+      if (url.pathname === "/api/push/subscribe" && request.method === "POST") {
+        return await registerPushSubscription(request, env);
       }
 
       if (url.pathname === "/api/deposits/momo" && request.method === "POST") {
