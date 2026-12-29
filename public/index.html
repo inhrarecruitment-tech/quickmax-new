@@ -390,7 +390,7 @@
 
     const FAQS = [
       ['How do I create an account and sign in?', 'QuickMax is a customer-only platform using email and password authentication via Supabase. Register with your email, then sign in to access your dashboard, wallet, and orders.'],
-      ['How are GH₵ virtual number prices calculated?', 'Your Cloudflare Worker calculates live selling prices from 5SIM supplier costs in USD converted to GH₵—adding +100 GH₵ for all WhatsApp variants and applying 3× markup to other services.'],
+      ['How are GH₵ virtual number prices calculated?', 'Prices are shown in Ghana cedis and reflect current supplier availability and QuickMax pricing. You will see the total amount before confirming an order.'],
       ['How do wallet deposits work?', 'Wallet deposits are currently submitted through the manual Mobile Money process. Upload your receipt and allow the QuickMax team to verify the actual payment before your wallet is credited.'],
       ['When will MTN Ghana, Telecel, and AT Ghana go live?', 'Data and Airtime services for MTN Ghana, Telecel Ghana, and AT Ghana are marked Coming Soon until telecom supplier integration is activated.'],
       ['How do I contact QuickMax support?', 'Reach us directly at Inhra.recruitment@gmail.com or via WhatsApp at +16146989575.'],
@@ -1410,7 +1410,7 @@
                           <div className="lg:col-span-4 rounded-2xl bg-[#1E6BFF] p-5 qm-electric-shadow flex flex-col justify-between">
                             <div className="flex justify-between text-xs text-blue-100 font-semibold"><span>Wallet Balance</span><span>NON-WITHDRAWABLE</span></div>
                             <div className="text-3xl font-extrabold my-3">GH₵ {balanceGhs.toFixed(2)}</div>
-                            <button onClick={() => go('wallet')} className="px-4 py-2 rounded-xl bg-white text-[#050811] text-xs font-extrabold w-fit">+ Fund via Paystack</button>
+                            <button onClick={() => go('wallet')} className="px-4 py-2 rounded-xl bg-white text-[#050811] text-xs font-extrabold w-fit">+ Fund wallet</button>
                           </div>
                           <div className="lg:col-span-3 qm-glass-card rounded-2xl p-5"><span className="text-xs text-slate-400 font-bold">Total Orders</span><div className="text-3xl font-extrabold mt-3">{orders.length}</div></div>
                           <div className="lg:col-span-3 qm-glass-card rounded-2xl p-5"><span className="text-xs text-slate-400 font-bold">Completed</span><div className="text-3xl font-extrabold mt-3">{orders.filter((o) => o.status === 'completed').length}</div></div>
