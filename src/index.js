@@ -1436,9 +1436,21 @@ async function cancelOrder(orderId, user, env) {
       p_provider_confirmed: true,
     }),
   });
-  await notifyQuickMaxCustomer(env, order.user_id, "Order refunded", "Your QuickMax order was cancelled and the refund has been processed to your wallet.", "quickmax-order-refunded");
 
-  return json({ success: true, message: "Order cancelled and wallet refunded." });
+  // Confirm the database recorded the refund before notifying the customer.
+  const updatedRows = await db(
+    env,
+    `orders?id=eq.${encodeURIComponent(order.id)}&user_id=eq.${user.id}&select=refunded_at,status`
+  );
+  if (!updatedRows?.[0]?.refunded_at) {
+    return json({
+      error: "The supplier confirmed cancellation, but the wallet refund is still being processed. Please refresh this order shortly.",
+    }, 202);
+  }
+
+  await notifyQuickMaxCustomer(env, order.user_id, "Order refunded", "Your QuickMax order was cancelled and the refund has been credited to your wallet.", "quickmax-order-refunded");
+
+  return json({ success: true, message: "Order cancelled. Your wallet refund has been credited." });
 }
 
 async function scheduledRefunds(env) {
