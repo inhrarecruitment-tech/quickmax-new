@@ -21,7 +21,6 @@
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <style>
     body {
       font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -776,9 +775,10 @@
       };
       const scanMomoReceipt = async (payment) => {
         if (!payment?.screenshot_url) { notify('Receipt image is unavailable.'); return; }
-        if (!window.Tesseract?.recognize) { notify('Receipt scanner is still loading. Refresh the page and try again.'); return; }
         setAdminOcrBusy(payment.id);
         try {
+          if (!window.Tesseract?.recognize) await new Promise((resolve, reject) => { const existing = document.querySelector('script[data-quickmax-ocr]'); if (existing) { existing.addEventListener('load', resolve, { once: true }); existing.addEventListener('error', () => reject(new Error('Receipt scanner could not load. Check your connection and try again.')), { once: true }); return; } const script = document.createElement('script'); script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; script.async = true; script.dataset.quickmaxOcr = 'true'; script.onload = resolve; script.onerror = () => reject(new Error('Receipt scanner could not load. Check your connection and try again.')); document.head.appendChild(script); });
+          if (!window.Tesseract?.recognize) throw new Error('Receipt scanner is unavailable. Please try again.');
           const result = await window.Tesseract.recognize(payment.screenshot_url, 'eng');
           const rawText = String(result?.data?.text || '').trim();
           const compact = rawText.replace(/\s+/g, ' ');
