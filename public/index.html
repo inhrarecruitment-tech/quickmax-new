@@ -619,6 +619,8 @@
             setUser({ id: s.user.id, email: s.user.email, fullName: name });
             setSetName(name);
             setAccessToken(s.access_token);
+            // Restore returning customers directly to their dashboard after external checkout redirects.
+            setPage('dashboard');
             loadCustomerData(s.user.id, s.access_token);
           }
           setAuthLoading(false);
