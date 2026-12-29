@@ -17,9 +17,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <style>
@@ -93,6 +93,37 @@
 </head>
 <body class="bg-[#050811] text-white antialiased">
   <div id="root"></div>
+
+  <div id="qm-load-error" style="display:none;min-height:100vh;padding:32px 22px;background:#070d18;color:#fff;font-family:Arial,sans-serif">
+    <div style="max-width:560px;margin:12vh auto 0;background:#0d1728;border:1px solid #263852;border-radius:18px;padding:24px">
+      <div style="color:#60a5fa;font-weight:800;letter-spacing:2px;font-size:12px">QUICKMAX</div>
+      <h1 style="font-size:24px;margin:14px 0 8px">The page could not finish loading</h1>
+      <p id="qm-load-error-message" style="color:#cbd5e1;line-height:1.6">A required website component did not load. Check your internet connection and reload.</p>
+      <button onclick="location.reload()" style="margin-top:16px;background:#2563eb;color:white;border:0;border-radius:10px;padding:13px 18px;font-weight:700">Reload QuickMax</button>
+    </div>
+  </div>
+  <script>
+    (function(){
+      var shown=false;
+      function fail(message){
+        if(shown)return; shown=true;
+        var panel=document.getElementById('qm-load-error');
+        var detail=document.getElementById('qm-load-error-message');
+        if(panel){panel.style.display='block';}
+        if(detail){detail.textContent=message||'A required website component did not load. Please reload.';}
+      }
+      window.addEventListener('error',function(e){
+        if(e.target&&e.target.tagName==='SCRIPT') fail('A website component could not be downloaded. Check your connection, then tap Reload QuickMax.');
+        else if(e.message) fail('QuickMax encountered a page error: '+e.message);
+      },true);
+      window.addEventListener('unhandledrejection',function(e){
+        var reason=e.reason; fail('QuickMax could not complete startup: '+(reason&&reason.message?reason.message:String(reason||'unknown error')));
+      });
+      setTimeout(function(){
+        if(!window.React||!window.ReactDOM||!window.Babel) fail('A required startup library did not load. Please check your connection and tap Reload QuickMax.');
+      },12000);
+    })();
+  </script>
 
   <script type="text/babel">
     const { useState, useMemo, useEffect } = React;
