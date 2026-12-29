@@ -49,6 +49,75 @@
     }
     .qm-electric-shadow { box-shadow: 0 10px 28px -8px rgba(30, 107, 255, 0.45); }
     .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+    /* Premium owner console refresh */
+    .qm-admin-shell {
+      min-height:100vh;
+      color:#eef4ff;
+      background:
+        radial-gradient(ellipse at 78% 0%,rgba(37,99,235,.13),transparent 34rem),
+        linear-gradient(180deg,#080f1d 0%,#060b15 100%);
+    }
+    .qm-admin-shell .qm-admin-hero {
+      position:relative; isolation:isolate;
+      background:linear-gradient(112deg,rgba(13,29,55,.98),rgba(8,17,34,.96) 58%,rgba(10,25,49,.94));
+      border-bottom:1px solid rgba(125,166,235,.16);
+    }
+    .qm-admin-shell .qm-admin-hero:after {
+      content:"";position:absolute;z-index:-1;right:4%;top:-9rem;width:22rem;height:22rem;
+      border-radius:50%;background:rgba(37,99,235,.18);filter:blur(70px);pointer-events:none;
+    }
+    .qm-admin-shell .qm-admin-content {max-width:1440px;margin:0 auto;padding-top:30px;padding-bottom:48px}
+    .qm-admin-shell .qm-admin-stat {
+      position:relative;overflow:hidden;min-height:132px;
+      border:1px solid rgba(148,163,184,.14)!important;
+      border-radius:18px!important;
+      background:linear-gradient(145deg,rgba(20,36,62,.94),rgba(10,19,35,.98))!important;
+      box-shadow:0 14px 34px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.035);
+      transition:transform .2s ease,border-color .2s ease;
+    }
+    .qm-admin-shell .qm-admin-stat:hover {transform:translateY(-2px);border-color:rgba(96,165,250,.35)!important}
+    .qm-admin-shell .qm-admin-panel {
+      border:1px solid rgba(148,163,184,.15)!important;
+      border-radius:20px!important;
+      background:linear-gradient(145deg,rgba(15,29,51,.96),rgba(9,17,31,.98))!important;
+      box-shadow:0 16px 38px rgba(0,0,0,.17),inset 0 1px rgba(255,255,255,.035);
+    }
+    .qm-admin-shell .qm-admin-panel form {
+      background:rgba(3,9,20,.48)!important;
+      border:1px solid rgba(148,163,184,.13)!important;
+      border-radius:15px!important;
+    }
+    .qm-admin-shell input,.qm-admin-shell select,.qm-admin-shell textarea {
+      min-height:44px;
+      background:#0a1629!important;
+      border:1px solid rgba(148,163,184,.2)!important;
+      border-radius:11px!important;
+      color:#f1f5f9!important;
+      transition:border-color .18s ease,box-shadow .18s ease;
+    }
+    .qm-admin-shell input:focus,.qm-admin-shell select:focus,.qm-admin-shell textarea:focus {
+      outline:none;border-color:#438bff!important;box-shadow:0 0 0 3px rgba(59,130,246,.13);
+    }
+    .qm-admin-shell button[type=submit] {
+      min-height:44px;border-radius:11px!important;
+      letter-spacing:.01em;transition:transform .16s ease,filter .16s ease;
+    }
+    .qm-admin-shell button[type=submit]:not(:disabled):hover {filter:brightness(1.12);transform:translateY(-1px)}
+    .qm-admin-shell table {border-collapse:separate;border-spacing:0;width:100%}
+    .qm-admin-shell thead th {background:rgba(3,9,20,.45);padding-top:13px!important;padding-bottom:13px!important}
+    .qm-admin-shell tbody tr {transition:background .15s ease}
+    .qm-admin-shell tbody tr:hover {background:rgba(59,130,246,.055)}
+    .qm-admin-shell .qm-admin-section-kicker {font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:800;color:#7db4ff}
+    .qm-admin-shell .qm-admin-section-title {font-size:clamp(17px,2vw,21px);font-weight:800;letter-spacing:-.025em;color:#f8fbff}
+    .qm-admin-shell .qm-admin-hero h1 {letter-spacing:-.045em}
+    .qm-admin-shell .qm-admin-hero .qm-admin-subtitle {color:#a9b9d1;max-width:650px;line-height:1.7}
+    @media(max-width:640px) {
+      .qm-admin-shell .qm-admin-content {padding-top:20px;padding-bottom:30px}
+      .qm-admin-shell .qm-admin-stat {min-height:116px}
+      .qm-admin-shell .qm-admin-panel {border-radius:16px!important}
+    }
+
   </style>
 </head>
 <body class="bg-[#050811] text-white antialiased">
@@ -892,9 +961,9 @@
                   )}
 
                   {page === 'admin' && (
-                    <div className="min-h-full bg-[#050A16]">
-                      <div className="relative overflow-hidden border-b border-blue-400/15 bg-[radial-gradient(ellipse_at_top_right,_rgba(30,107,255,0.22),_transparent_42%),linear-gradient(135deg,#08152B,#07101F_58%,#050A16)]">
-                        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-10">
+                    <div className="qm-admin-shell">
+                      <div className="qm-admin-hero relative overflow-hidden">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
                           <div className="flex flex-wrap items-center justify-between gap-4">
                             <div className="flex items-center gap-3">
                               <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-300/25 flex items-center justify-center text-blue-300"><Icon name="settings" className="w-6 h-6"/></div>
@@ -911,7 +980,7 @@
                           </div>
                         </div>
                       </div>
-                      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+                      <div className="qm-admin-content px-4 sm:px-6 space-y-6">
                         {adminError && <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">{adminError}</div>}
                         {adminLoading && !adminData && <div className="rounded-2xl border border-white/10 bg-[#0A1427] p-8 text-sm text-slate-300">Loading secure owner data…</div>}
                         {adminData && <>
@@ -921,10 +990,10 @@
                               {label:'Orders monitored',value:Array.isArray(adminData.orders)?adminData.orders.length:'—',sub:'Latest 100 records',icon:'orders'},
                               {label:'Wallet accounts',value:Array.isArray(adminData.wallets)?adminData.wallets.length:'—',sub:'Latest 100 records',icon:'wallet'},
                               {label:'Support requests',value:Array.isArray(adminData.support_tickets)?adminData.support_tickets.length:'—',sub:'Latest 100 tickets',icon:'support'}
-                            ].map((item)=><div key={item.label} className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#101F3A] to-[#091326] p-4 sm:p-5"><div className="absolute -right-5 -top-5 w-20 h-20 rounded-full bg-blue-500/10 blur-xl"></div><div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-slate-400">{item.label}</span><span className="text-blue-300"><Icon name={item.icon} className="w-4 h-4"/></span></div><div className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3">{item.value}</div><div className="text-[10px] text-slate-500 mt-1">{item.sub}</div></div>)}
+                            ].map((item)=><div key={item.label} className="qm-admin-stat p-4 sm:p-5"><div className="absolute -right-5 -top-5 w-20 h-20 rounded-full bg-blue-500/10 blur-xl"></div><div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-slate-400">{item.label}</span><span className="text-blue-300"><Icon name={item.icon} className="w-4 h-4"/></span></div><div className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3">{item.value}</div><div className="text-[10px] text-slate-500 mt-1">{item.sub}</div></div>)}
                           </div>
                           {adminData.customersError && <p className="text-xs text-amber-300 rounded-xl bg-amber-500/10 border border-amber-400/20 p-3">Customer list warning: {adminData.customersError}</p>}
-                          <div className="rounded-2xl border border-blue-400/20 bg-[#0B1730] p-4 sm:p-5">
+                          <div className="qm-admin-panel p-4 sm:p-5">
                             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                               <div><div className="text-[10px] uppercase tracking-[.2em] text-blue-300 font-extrabold">Financial operations</div><h2 className="text-lg sm:text-xl font-extrabold mt-1">Customer wallet management</h2><p className="text-xs text-slate-400 mt-1">Owner-authorized balance adjustments with mandatory audit reasons.</p></div>
                               <span className="text-[10px] rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1.5 text-emerald-300 font-bold">AUDIT LOGGED</span>
@@ -943,7 +1012,7 @@
                             </form>
                           </div>
 
-                          <section className="rounded-2xl border border-blue-400/20 bg-[#0B1730] p-4 sm:p-5 space-y-4">
+                          <section className="qm-admin-panel p-4 sm:p-5 space-y-4">
                             <div><div className="text-[10px] uppercase tracking-[.2em] text-blue-300 font-extrabold">Commercial controls</div><h2 className="text-lg sm:text-xl font-extrabold mt-1">Manual service pricing</h2><p className="text-xs text-slate-400 mt-1">Set a customer selling price for a specific country, service and operator. Your manual price overrides the automatic supplier-based price.</p></div>
                             <form onSubmit={submitAdminPrice} className="rounded-xl border border-white/10 bg-[#071020] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                               <label className="text-xs text-slate-300 space-y-1.5"><span className="font-bold">Country</span><select value={priceCountry} onChange={(e)=>{setPriceCountry(e.target.value);setPriceOperator("");}} className="w-full rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm text-white">{COUNTRIES.map((c)=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
@@ -956,7 +1025,7 @@
                           </section>
                           <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="text-[10px] uppercase tracking-[.2em] text-blue-300 font-extrabold">Platform records</div><h2 className="text-lg font-extrabold mt-1">Operations overview</h2></div><span className="text-[10px] text-slate-500">Read-only data views</span></div>
                           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                            {['customers','orders','wallets','wallet_transactions','support_tickets'].map((key)=><section key={key} className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#101C32] to-[#080F1D] p-4 sm:p-5 overflow-hidden"><div className="flex items-center justify-between gap-2 mb-3"><h3 className="font-extrabold text-sm capitalize">{key.replaceAll('_',' ')}</h3><span className="text-[10px] text-slate-500">{Array.isArray(adminData[key]) ? adminData[key].length : 0} records</span></div>{Array.isArray(adminData[key]) && adminData[key].length ? <div className="overflow-x-auto"><table className="w-full text-left text-xs min-w-[440px]"><thead className="text-[10px] uppercase tracking-wider text-slate-500"><tr>{Object.keys(adminData[key][0]).slice(0,6).map(k=><th key={k} className="p-2 font-bold">{k.replaceAll('_',' ')}</th>)}</tr></thead><tbody>{adminData[key].slice(0,15).map((row,i)=><tr key={row.id || i} className="border-t border-white/[0.07] hover:bg-white/[0.025]">{Object.keys(adminData[key][0]).slice(0,6).map(k=><td key={k} className="p-2.5 text-slate-300 max-w-[180px] truncate">{typeof row[k] === 'object' ? JSON.stringify(row[k]) : String(row[k] ?? '—')}</td>)}</tr>)}</tbody></table></div> : <p className="text-xs text-slate-500 py-4">{adminData[key]?._error || 'No records returned.'}</p>}</section>)}
+                            {['customers','orders','wallets','wallet_transactions','support_tickets'].map((key)=><section key={key} className="qm-admin-panel p-4 sm:p-5 overflow-hidden"><div className="flex items-center justify-between gap-2 mb-3"><h3 className="font-extrabold text-sm capitalize">{key.replaceAll('_',' ')}</h3><span className="text-[10px] text-slate-500">{Array.isArray(adminData[key]) ? adminData[key].length : 0} records</span></div>{Array.isArray(adminData[key]) && adminData[key].length ? <div className="overflow-x-auto"><table className="w-full text-left text-xs min-w-[440px]"><thead className="text-[10px] uppercase tracking-wider text-slate-500"><tr>{Object.keys(adminData[key][0]).slice(0,6).map(k=><th key={k} className="p-2 font-bold">{k.replaceAll('_',' ')}</th>)}</tr></thead><tbody>{adminData[key].slice(0,15).map((row,i)=><tr key={row.id || i} className="border-t border-white/[0.07] hover:bg-white/[0.025]">{Object.keys(adminData[key][0]).slice(0,6).map(k=><td key={k} className="p-2.5 text-slate-300 max-w-[180px] truncate">{typeof row[k] === 'object' ? JSON.stringify(row[k]) : String(row[k] ?? '—')}</td>)}</tr>)}</tbody></table></div> : <p className="text-xs text-slate-500 py-4">{adminData[key]?._error || 'No records returned.'}</p>}</section>)}
                           </div>
                           <p className="text-[10px] text-slate-500 border-t border-white/10 pt-4">{adminData.note} • Wallet adjustments are restricted to the verified owner and recorded in the private audit log. Manual prices are owner-managed; refund controls are not enabled yet.</p>
                         </>}
