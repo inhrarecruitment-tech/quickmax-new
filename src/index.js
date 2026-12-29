@@ -606,9 +606,8 @@ async function db(env, path, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(
-      data?.message || data?.details || "Database request failed."
-    );
+    console.error("QuickMax database request failed:", response.status, data?.code || "database_error");
+    throw new Error("A data operation could not be completed. Please try again.");
   }
 
   return data;
