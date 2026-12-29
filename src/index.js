@@ -134,7 +134,7 @@ async function getAdminOverview(request, env) {
   const data = Object.fromEntries(results);
   return json({
     success: true,
-    customers: customers.map((u) => ({ id: u.id, email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at, confirmed_at: u.confirmed_at })),
+    customers: customers.filter((u) => u.id !== QUICKMAX_OWNER_USER_ID).map((u) => ({ id: u.id, email: u.email, full_name: String(u.user_metadata?.full_name || u.user_metadata?.name || u.user_metadata?.fullName || "").slice(0,160), phone: String(u.phone || u.user_metadata?.phone || "").slice(0,40), created_at: u.created_at, last_sign_in_at: u.last_sign_in_at, confirmed_at: u.confirmed_at })),
     customersError, orders: data.orders, wallets: data.wallets,
     wallet_transactions: data.wallet_transactions, support_tickets: data.support_tickets,
     note: "Latest 100 records per section. Read-only administrator view."
@@ -154,8 +154,8 @@ async function searchAdminCustomers(request, env) {
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.msg || payload.message || "Unable to search customers.");
     const users = payload.users || [];
-    matches.push(...users.filter((u) => String(u.email || "").toLowerCase().includes(term)).map((u) => ({
-      id: u.id, email: u.email, created_at: u.created_at
+    matches.push(...users.filter((u) => u.id !== QUICKMAX_OWNER_USER_ID && [u.email, u.id, u.user_metadata?.full_name, u.user_metadata?.name, u.user_metadata?.fullName].some((v) => String(v || "").toLowerCase().includes(term))).map((u) => ({
+      id: u.id, email: u.email, full_name: String(u.user_metadata?.full_name || u.user_metadata?.name || u.user_metadata?.fullName || "").slice(0,160), phone: String(u.phone || u.user_metadata?.phone || "").slice(0,40), created_at: u.created_at, last_sign_in_at: u.last_sign_in_at, confirmed_at: u.confirmed_at
     })));
     if (users.length < 100) break;
   }
