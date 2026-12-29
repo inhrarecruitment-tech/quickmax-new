@@ -95,10 +95,20 @@ function getPriceEntries(data, country, service) {
   });
 }
 
+const QUICKMAX_OWNER_USER_ID = "9d0e18fd-68fb-4e32-bdcd-41d6dfacea32";
+const QUICKMAX_OWNER_EMAIL = "inhra.recruitment@gmail.com";
+
 async function getAdminUser(request, env) {
   const user = await getUser(request, env);
-  const allowedEmail = String(env.QUICKMAX_ADMIN_EMAIL || "").trim().toLowerCase();
-  if (!allowedEmail || String(user.email || "").trim().toLowerCase() !== allowedEmail) {
+  const userId = String(user.id || "").trim();
+  const userEmail = String(user.email || "").trim().toLowerCase();
+  const configuredEmail = String(env.QUICKMAX_ADMIN_EMAIL || "").trim().toLowerCase();
+
+  if (
+    userId !== QUICKMAX_OWNER_USER_ID ||
+    userEmail !== QUICKMAX_OWNER_EMAIL ||
+    configuredEmail !== QUICKMAX_OWNER_EMAIL
+  ) {
     throw new Error("Administrator access is not authorized.");
   }
   if (!env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Admin data service is not configured.");
