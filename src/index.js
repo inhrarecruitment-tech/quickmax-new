@@ -246,6 +246,150 @@ async function adjustCustomerWallet(request, env) {
   return json({ success: true, adjustment: result });
 }
 
+
+async function createMomoDeposit(request, env) {
+  const user = await getUser(request, env);
+  let body;
+  try { body = await request.json(); } catch { throw new Error("Invalid deposit submission."); }
+
+  const amount = round2(Number(body.amount));
+  const claimedAmount = round2(Number(body.claimedAmount));
+  const network = String(body.network || "").toLowerCase();
+  const imageData = String(body.imageData || "");
+  const existingRequestId = String(body.requestId || "").trim();
+
+  if (!Number.isFinite(amount) || amount < 5 || amount > 100000) throw new Error("Deposit amount must be at least GH₵5.");
+  if (!["mtn", "telecel", "at"].includes(network)) throw new Error("Choose a supported MoMo network.");
+  if (!Number.isFinite(claimedAmount) || claimedAmount <= 0 || claimedAmount > amount) throw new Error("Enter a valid amount sent.");
+  const match = imageData.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) throw new Error("Upload a valid JPG, PNG or WebP payment screenshot.");
+  const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
+  if (!bytes.length || bytes.length > 5 * 1024 * 1024) throw new Error("Screenshot must be 5MB or smaller.");
+
+  let deposit;
+  if (existingRequestId) {
+    const rows = await db(env, "quickmax_deposit_requests?id=eq." + encodeURIComponent(existingRequestId) + "&user_id=eq." + encodeURIComponent(user.id) + "&select=*&limit=1");
+    deposit = rows?.[0];
+    if (!deposit) throw new Error("Deposit request not found.");
+    if (["approved", "rejected"].includes(deposit.status)) throw new Error("This deposit request is already closed.");
+    if (round2(amount) !== round2(Number(deposit.requested_amount))) throw new Error("Additional receipts must match the original request amount.");
+  } else {
+    const rows = await db(env, "quickmax_deposit_requests", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ user_id: user.id, requested_amount: amount, network, status: "awaiting_payment" })
+    });
+    deposit = rows?.[0];
+  }
+  if (!deposit?.id) throw new Error("Unable to create the deposit request.");
+
+  const ext = match[1] === "image/png" ? "png" : match[1] === "image/webp" ? "webp" : "jpg";
+  const path = user.id + "/" + deposit.id + "/" + crypto.randomUUID() + "." + ext;
+  const upload = await fetch(env.SUPABASE_URL + "/storage/v1/object/quickmax-deposit-receipts/" + path.split("/").map(encodeURIComponent).join("/"), {
+    method: "POST",
+    headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "Content-Type": match[1], "x-upsert": "false" },
+    body: bytes
+  });
+  if (!upload.ok) {
+    const detail = await upload.text();
+    throw new Error("Screenshot upload failed: " + (detail || "Please try again."));
+  }
+
+  try {
+    await db(env, "quickmax_deposit_payments", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        request_id: deposit.id, user_id: user.id, network,
+        claimed_amount: claimedAmount, screenshot_path: path,
+        status: "pending_review", ocr_data: {}
+      })
+    });
+    await db(env, "quickmax_deposit_requests?id=eq." + encodeURIComponent(deposit.id), {
+      method: "PATCH", body: JSON.stringify({ status: "pending_review", updated_at: new Date().toISOString() })
+    });
+  } catch (error) {
+    await fetch(env.SUPABASE_URL + "/storage/v1/object/quickmax-deposit-receipts/" + path.split("/").map(encodeURIComponent).join("/"), {
+      method: "DELETE", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY }
+    }).catch(() => {});
+    throw error;
+  }
+  return json({ success: true, requestId: deposit.id, message: "Receipt submitted. Please allow up to 5 minutes for review." });
+}
+
+async function getMyMomoDeposits(request, env) {
+  const user = await getUser(request, env);
+  const requests = await db(env, "quickmax_deposit_requests?user_id=eq." + encodeURIComponent(user.id) + "&select=*&order=created_at.desc&limit=20");
+  const ids = (requests || []).map(r => r.id);
+  let payments = [];
+  if (ids.length) payments = await db(env, "quickmax_deposit_payments?user_id=eq." + encodeURIComponent(user.id) + "&request_id=in.(" + ids.join(",") + ")&select=id,request_id,network,claimed_amount,verified_amount,status,admin_note,created_at&order=created_at.asc");
+  return json({ success: true, requests: (requests || []).map(r => ({ ...r, payments: (payments || []).filter(p => p.request_id === r.id) })) });
+}
+
+async function reviewMomoPayment(request, env) {
+  const owner = await getAdminUser(request, env);
+  let body;
+  try { body = await request.json(); } catch { throw new Error("Invalid review request."); }
+  const paymentId = String(body.paymentId || "");
+  const status = String(body.status || "");
+  const verifiedAmount = body.verifiedAmount === null || body.verifiedAmount === "" ? null : round2(Number(body.verifiedAmount));
+  const note = String(body.note || "").trim().slice(0, 500);
+  if (!/^[0-9a-f-]{36}$/i.test(paymentId)) throw new Error("Invalid receipt ID.");
+  if (!["verified", "rejected"].includes(status)) throw new Error("Choose verified or rejected.");
+  if (status === "verified" && (!Number.isFinite(verifiedAmount) || verifiedAmount <= 0)) throw new Error("Enter the amount actually verified.");
+  const rows = await db(env, "quickmax_deposit_payments?id=eq." + encodeURIComponent(paymentId) + "&select=*&limit=1");
+  const payment = rows?.[0];
+  if (!payment) throw new Error("Receipt not found.");
+  const updated = await db(env, "quickmax_deposit_payments?id=eq." + encodeURIComponent(paymentId), {
+    method: "PATCH", headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ status, verified_amount: status === "verified" ? verifiedAmount : null, admin_note: note || null, reviewed_at: new Date().toISOString() })
+  });
+  const all = await db(env, "quickmax_deposit_payments?request_id=eq." + encodeURIComponent(payment.request_id) + "&user_id=eq." + encodeURIComponent(payment.user_id) + "&select=status,verified_amount");
+  const total = round2((all || []).filter(p => p.status === "verified").reduce((sum, p) => sum + Number(p.verified_amount || 0), 0));
+  const reqs = await db(env, "quickmax_deposit_requests?id=eq." + encodeURIComponent(payment.request_id) + "&select=requested_amount,status&limit=1");
+  const req = reqs?.[0];
+  if (req && !["approved", "rejected"].includes(req.status)) {
+    const nextStatus = total >= Number(req.requested_amount) ? "pending_review" : total > 0 ? "underpaid" : "pending_review";
+    await db(env, "quickmax_deposit_requests?id=eq." + encodeURIComponent(payment.request_id), {
+      method: "PATCH", body: JSON.stringify({ verified_amount: total, status: nextStatus, updated_at: new Date().toISOString() })
+    });
+  }
+  return json({ success: true, payment: updated?.[0] || null, verifiedTotal: total });
+}
+
+async function approveMomoDeposit(request, env) {
+  const owner = await getAdminUser(request, env);
+  let body;
+  try { body = await request.json(); } catch { throw new Error("Invalid approval request."); }
+  const requestId = String(body.requestId || "");
+  if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error("Invalid deposit request ID.");
+  const result = await db(env, "rpc/approve_quickmax_momo_deposit", {
+    method: "POST",
+    body: JSON.stringify({ p_request_id: requestId, p_actor_user_id: owner.id, p_admin_note: String(body.note || "").slice(0, 500) })
+  });
+  return json({ success: true, result });
+}
+
+async function getAdminMomoDeposits(request, env) {
+  await getAdminUser(request, env);
+  const requests = await db(env, "quickmax_deposit_requests?select=*&order=created_at.desc&limit=100");
+  const ids = (requests || []).map(r => r.id);
+  let payments = [];
+  if (ids.length) payments = await db(env, "quickmax_deposit_payments?request_id=in.(" + ids.join(",") + ")&select=*&order=created_at.asc");
+  const signed = await Promise.all((payments || []).map(async p => {
+    try {
+      const response = await fetch(env.SUPABASE_URL + "/storage/v1/object/sign/quickmax-deposit-receipts/" + p.screenshot_path.split("/").map(encodeURIComponent).join("/"), {
+        method: "POST",
+        headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ expiresIn: 600 })
+      });
+      const data = await response.json();
+      return { ...p, screenshot_url: response.ok ? (env.SUPABASE_URL + "/storage/v1" + (data.signedURL || data.signedUrl || "")) : null };
+    } catch { return { ...p, screenshot_url: null }; }
+  }));
+  return json({ success: true, requests: (requests || []).map(r => ({ ...r, payments: signed.filter(p => p.request_id === r.id) })) });
+}
+
 async function getUser(request, env) {
   const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
 
@@ -1021,6 +1165,22 @@ export default {
 
       if (url.pathname === "/api/payments/paystack/webhook" && request.method === "POST") {
         return await handlePaystackWebhook(request, env);
+      }
+
+      if (url.pathname === "/api/deposits/momo" && request.method === "POST") {
+        return await createMomoDeposit(request, env);
+      }
+      if (url.pathname === "/api/deposits/momo" && request.method === "GET") {
+        return await getMyMomoDeposits(request, env);
+      }
+      if (url.pathname === "/api/admin/momo-deposits" && request.method === "GET") {
+        return await getAdminMomoDeposits(request, env);
+      }
+      if (url.pathname === "/api/admin/momo-deposits/review" && request.method === "POST") {
+        return await reviewMomoPayment(request, env);
+      }
+      if (url.pathname === "/api/admin/momo-deposits/approve" && request.method === "POST") {
+        return await approveMomoDeposit(request, env);
       }
 
       if (url.pathname === "/api/admin/customers/search" && request.method === "GET") {
