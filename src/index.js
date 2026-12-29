@@ -116,41 +116,6 @@ async function getAdminUser(request, env) {
 }
 
 async function getAdminOverview(request, env) {
-async function getAdminPrices(request, env) {
-  await getAdminUser(request, env);
-  const rows = await db(env, "qm2_price_overrides?select=country_code,service_id,operator,price_ghs,updated_at&order=country_code.asc,service_id.asc,operator.asc");
-  return json({ success: true, overrides: rows || [] });
-}
-
-async function saveAdminPrice(request, env) {
-  const owner = await getAdminUser(request, env);
-  let body;
-  try { body = await request.json(); } catch { throw new Error("Invalid request body."); }
-  const countryCode = String(body.countryCode || "").trim().toUpperCase();
-  const serviceId = String(body.serviceId || "").trim().toLowerCase();
-  const operator = String(body.operator || "").trim().toLowerCase();
-  const priceGhs = Number(body.priceGhs);
-  if (!countrySlug(countryCode)) throw new Error("Choose a supported country.");
-  if (!SERVICES.includes(serviceId)) throw new Error("Choose a supported service.");
-  if (!/^[a-z0-9_-]{1,40}$/.test(operator) || operator === "any") throw new Error("Choose a valid operator.");
-  if (!Number.isFinite(priceGhs) || priceGhs <= 0 || priceGhs > 100000 || Math.round(priceGhs * 100) !== priceGhs * 100) {
-    throw new Error("Enter a price from GH₵0.01 to GH₵100,000 with up to 2 decimal places.");
-  }
-  const rows = await db(env, "qm2_price_overrides?on_conflict=country_code,service_id,operator", {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-    body: JSON.stringify({
-      country_code: countryCode,
-      service_id: serviceId,
-      operator,
-      price_ghs: round2(priceGhs),
-      updated_by: owner.id,
-      updated_at: new Date().toISOString()
-    })
-  });
-  return json({ success: true, override: rows?.[0] || null });
-}
-
   await getAdminUser(request, env);
   const tables = ["orders", "wallets", "wallet_transactions", "support_tickets"];
   const results = await Promise.all(tables.map(async (table) => {
@@ -176,6 +141,66 @@ async function saveAdminPrice(request, env) {
   });
 }
 
+async function searchAdminCustomers(request, env) {
+  await getAdminUser(request, env);
+  const url = new URL(request.url);
+  const term = String(url.searchParams.get("q") || "").trim().toLowerCase();
+  if (term.length < 2) return json({ success: true, customers: [] });
+  const matches = [];
+  for (let page = 1; page <= 100 && matches.length < 30; page++) {
+    const response = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=100`, {
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.msg || payload.message || "Unable to search customers.");
+    const users = payload.users || [];
+    matches.push(...users.filter((u) => String(u.email || "").toLowerCase().includes(term)).map((u) => ({
+      id: u.id, email: u.email, created_at: u.created_at
+    })));
+    if (users.length < 100) break;
+  }
+  const selected = matches.slice(0, 30);
+  if (!selected.length) return json({ success: true, customers: [] });
+  const ids = selected.map((u) => u.id);
+  let wallets = [];
+  try {
+    wallets = await db(env, `wallets?select=user_id,balance&user_id=in.(${ids.join(",")})`);
+  } catch (_) {}
+  return json({ success: true, customers: selected.map((u) => ({
+    ...u, balance: Number((wallets || []).find((w) => w.user_id === u.id)?.balance || 0)
+  })) });
+}
+
+async function getAdminPrices(request, env) {
+  await getAdminUser(request, env);
+  const rows = await db(env, "qm2_price_overrides?select=country_code,service_id,operator,price_ghs,updated_at&order=country_code.asc,service_id.asc,operator.asc");
+  return json({ success: true, overrides: rows || [] });
+}
+
+async function saveAdminPrice(request, env) {
+  const owner = await getAdminUser(request, env);
+  let body;
+  try { body = await request.json(); } catch { throw new Error("Invalid request body."); }
+  const countryCode = String(body.countryCode || "").trim().toUpperCase();
+  const serviceId = String(body.serviceId || "").trim().toLowerCase();
+  const operator = String(body.operator || "").trim().toLowerCase();
+  const priceGhs = Number(body.priceGhs);
+  if (!countrySlug(countryCode)) throw new Error("Choose a supported country.");
+  if (!SERVICES.includes(serviceId)) throw new Error("Choose a supported service.");
+  if (!/^[a-z0-9_-]{1,40}$/.test(operator) || operator === "any") throw new Error("Choose a valid operator.");
+  if (!Number.isFinite(priceGhs) || priceGhs <= 0 || priceGhs > 100000 || Math.round(priceGhs * 100) !== priceGhs * 100) {
+    throw new Error("Enter a price from GH₵0.01 to GH₵100,000 with up to 2 decimal places.");
+  }
+  const rows = await db(env, "qm2_price_overrides?on_conflict=country_code,service_id,operator", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+    body: JSON.stringify({
+      country_code: countryCode, service_id: serviceId, operator,
+      price_ghs: round2(priceGhs), updated_by: owner.id, updated_at: new Date().toISOString()
+    })
+  });
+  return json({ success: true, override: rows?.[0] || null });
+}
 
 async function adjustCustomerWallet(request, env) {
   const owner = await getAdminUser(request, env);
@@ -819,6 +844,10 @@ export default {
     try {
       if (request.method === "OPTIONS") {
         return new Response(null, { headers: corsHeaders });
+      }
+
+      if (url.pathname === "/api/admin/customers/search" && request.method === "GET") {
+        return await searchAdminCustomers(request, env);
       }
 
       if (url.pathname === "/api/admin/wallet-adjust" && request.method === "POST") {
