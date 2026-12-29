@@ -1095,7 +1095,7 @@
 
       useEffect(() => {
         if (page === 'admin' && user && accessToken) { loadAdminData(); loadAdminPrices().catch((e) => setPriceMessage(e.message || "Unable to load saved prices.")); }
-        if (page !== 'marketplace' && page !== 'operators' && page !== 'order' && page !== 'admin') return;
+        if (page !== 'services' && page !== 'marketplace' && page !== 'operators' && page !== 'order' && page !== 'admin') return;
         if (!hasWorker) {
           setQuotes([]);
           setQuotesErr('Live 5SIM quotes require Cloudflare Worker configuration (WORKER_API_URL).');
@@ -1611,16 +1611,24 @@
                           <div className="relative flex-1"><input value={srvSearch} onChange={(e) => setSrvSearch(e.target.value)} placeholder="Find WhatsApp, Telegram, Google..." className="w-full px-4 py-3.5 rounded-xl bg-[#0A1428] border border-white/10 text-sm outline-none focus:border-[#1E6BFF]" /></div>
                           <select value={srvCat} onChange={(e) => setSrvCat(e.target.value)} className="px-4 py-3.5 rounded-xl bg-[#0A1428] border border-white/10 text-sm"><option value="All">All service types</option><option value="Messaging">Messaging</option><option value="Productivity">Productivity</option><option value="Fintech & Cloud">Fintech & Cloud</option><option value="Social">Social</option></select>
                         </div>
-                        <div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold text-lg">Popular services</h2><p className="text-xs text-slate-400 mt-1">Select one service to continue.</p></div><span className="text-xs text-slate-400">{filteredServices.length} services</span></div>
+                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3"><div><h2 className="font-extrabold text-lg">Available services</h2><p className="text-xs text-slate-400 mt-1">Live availability and starting prices for the selected country.</p></div><div className="flex items-center gap-2"><label className="text-[11px] text-slate-400">Price preview:</label><select value={selCountry} onChange={(e) => setSelCountry(e.target.value)} className="max-w-[190px] px-3 py-2.5 rounded-xl bg-[#0A1428] border border-white/10 text-xs"><option value="" disabled>Select country</option>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></div></div>
+                        {quotesErr && <div className="rounded-xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">{quotesErr}</div>}
                         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
-                          {filteredServices.map((s) => (
-                            <button key={s.id} onClick={() => { setSelService(s.id); setSelOperator(''); go('marketplace'); }} className={`group qm-glass-card rounded-2xl p-4 sm:p-5 text-left border transition-all hover:-translate-y-0.5 hover:border-[#3985FF] ${selService === s.id ? 'border-[#1E6BFF] bg-[#1E6BFF]/10' : 'border-white/10'}`}>
+                          {filteredServices.map((s) => {
+                            const live = quotes.find((q) => q.serviceId === s.id);
+                            const options = live?.operators || [];
+                            const count = options.reduce((sum, op) => sum + Number(op.availableCount || 0), 0);
+                            const lowest = options.reduce((min, op) => Math.min(min, Number(op.priceGhs)), Infinity);
+                            return <button key={s.id} onClick={() => { setSelService(s.id); setSelOperator(''); go('marketplace'); }} className={`group qm-glass-card rounded-2xl p-4 sm:p-5 text-left border transition-all hover:-translate-y-0.5 hover:border-[#3985FF] ${selService === s.id ? 'border-[#1E6BFF] bg-[#1E6BFF]/10' : 'border-white/10'}`}>
                               <div className="flex items-start justify-between gap-2"><ServiceLogo service={s} large /><span className="text-slate-500 group-hover:text-[#60A5FA] text-lg">↗</span></div>
                               <h3 className="font-extrabold text-sm sm:text-base mt-4 leading-snug">{s.name}</h3>
                               <p className="text-[11px] text-slate-400 mt-1">{s.cat}</p>
-                              <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between"><span className="text-[10px] text-slate-500">Virtual verification</span><span className="text-[11px] font-extrabold text-[#60A5FA]">Choose →</span></div>
-                            </button>
-                          ))}
+                              <div className="mt-4 pt-3 border-t border-white/10 space-y-1.5">
+                                {quotesLoading ? <p className="text-[10px] text-slate-400">Checking live stock…</p> : options.length ? <><div className="text-[10px] font-bold text-emerald-300">{count} number{count === 1 ? '' : 's'} available</div><div className="text-xs font-extrabold">From GH₵ {lowest.toFixed(2)}</div></> : <p className="text-[10px] text-slate-500">{quotesErr ? 'Availability unavailable' : 'No live stock for this country'}</p>}
+                                <div className="text-[11px] font-extrabold text-[#60A5FA]">View options →</div>
+                              </div>
+                            </button>;
+                          })}
                         </div>
                         {filteredServices.length === 0 && <div className="qm-glass-card rounded-2xl p-8 text-center text-sm text-slate-400">No services match your search. Try another name or category.</div>}
                       </div>
