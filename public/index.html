@@ -759,33 +759,43 @@
                   <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3 flex-1 min-w-0">
                       <button onClick={() => go('home')} className="lg:hidden"><Logo compact /></button>
-                      <div className="relative flex-1 max-w-md hidden sm:block">
-                        <input value={topSearch} onChange={(e) => setTopSearch(e.target.value)} placeholder="Search countries or pages..." className="w-full px-4 py-2 rounded-xl bg-[#050811] border border-white/10 focus:border-[#1E6BFF] text-sm text-white outline-none" />
-                        {quickResults.length > 0 && (
-                          <div className="absolute left-0 right-0 mt-1.5 qm-glass-card rounded-xl p-1.5 z-50">
-                            {quickResults.map((r) => (
-                              <button key={r.k} onClick={r.run} className="w-full text-left px-3 py-2 rounded-lg hover:bg-white/10 flex justify-between text-xs"><span className="font-bold">{r.label}</span><span className="text-slate-400">{r.sub}</span></button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                      {page === 'admin' ? (
+                        <div className="hidden sm:block"><div className="text-[9px] uppercase tracking-[.2em] text-blue-300 font-extrabold">Secure workspace</div><div className="text-xs font-bold text-slate-300 mt-0.5">Owner operations console</div></div>
+                      ) : (
+                        <div className="relative flex-1 max-w-md hidden sm:block">
+                          <input value={topSearch} onChange={(e) => setTopSearch(e.target.value)} placeholder="Search countries or pages..." className="w-full px-4 py-2 rounded-xl bg-[#050811] border border-white/10 focus:border-[#1E6BFF] text-sm text-white outline-none" />
+                          {quickResults.length > 0 && (
+                            <div className="absolute left-0 right-0 mt-1.5 qm-glass-card rounded-xl p-1.5 z-50">
+                              {quickResults.map((r) => (
+                                <button key={r.k} onClick={r.run} className="w-full text-left px-3 py-2 rounded-lg hover:bg-white/10 flex justify-between text-xs"><span className="font-bold">{r.label}</span><span className="text-slate-400">{r.sub}</span></button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <button onClick={() => setInstallOpen(true)} className="hidden md:inline-flex px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-[#60A5FA]">Install App</button>
-                      {user && <button onClick={() => go('wallet')} className="px-3 py-1.5 rounded-xl bg-[#050811] border border-white/10 text-xs font-extrabold"><span className="text-[#60A5FA] mr-1">GH₵</span>{balanceGhs.toFixed(2)}</button>}
-                      <div className="relative">
-                        <button onClick={() => setNotifOpen(!notifOpen)} className="relative p-2.5 rounded-xl bg-white/5 border border-white/10">
-                          <Icon name="bell" className="w-4 h-4" />
-                          {unreadNotifs > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#1E6BFF] text-[10px] font-bold flex items-center justify-center">{unreadNotifs}</span>}
-                        </button>
-                        {notifOpen && (
-                          <div className="absolute right-0 mt-2 w-72 qm-glass-card rounded-2xl p-3.5 z-50 space-y-2">
-                            <div className="flex justify-between text-xs font-bold"><span>Notifications</span><button onClick={() => setNotifs((p) => p.map((n) => ({ ...n, read: true })))} className="text-[#60A5FA]">Mark read</button></div>
-                            {notifs.length === 0 ? <p className="text-xs text-slate-400">No notifications yet.</p> : notifs.map((n) => <div key={n.id} className="p-2 rounded-lg bg-white/5 text-xs">{n.title}</div>)}
+                      {page === 'admin' ? (
+                        <><span className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-[10px] font-bold text-emerald-300">OWNER VERIFIED</span><button onClick={() => go('dashboard')} className="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-300">Customer view</button></>
+                      ) : (
+                        <>
+                          <button onClick={() => setInstallOpen(true)} className="hidden md:inline-flex px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-[#60A5FA]">Install App</button>
+                          {user && <button onClick={() => go('wallet')} className="px-3 py-1.5 rounded-xl bg-[#050811] border border-white/10 text-xs font-extrabold"><span className="text-[#60A5FA] mr-1">GH₵</span>{balanceGhs.toFixed(2)}</button>}
+                          <div className="relative">
+                            <button onClick={() => setNotifOpen(!notifOpen)} className="relative p-2.5 rounded-xl bg-white/5 border border-white/10">
+                              <Icon name="bell" className="w-4 h-4" />
+                              {unreadNotifs > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#1E6BFF] text-[10px] font-bold flex items-center justify-center">{unreadNotifs}</span>}
+                            </button>
+                            {notifOpen && (
+                              <div className="absolute right-0 mt-2 w-72 qm-glass-card rounded-2xl p-3.5 z-50 space-y-2">
+                                <div className="flex justify-between text-xs font-bold"><span>Notifications</span><button onClick={() => setNotifs((p) => p.map((n) => ({ ...n, read: true })))} className="text-[#60A5FA]">Mark read</button></div>
+                                {notifs.length === 0 ? <p className="text-xs text-slate-400">No notifications yet.</p> : notifs.map((n) => <div key={n.id} className="p-2 rounded-lg bg-white/5 text-xs">{n.title}</div>)}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                      {user ? <button onClick={() => go('settings')} className="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold truncate max-w-[120px]">{user.fullName}</button> : <button onClick={() => go('auth', 'login')} className="hidden sm:inline-flex px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Sign In</button>}
+                          {user ? <button onClick={() => go('settings')} className="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold truncate max-w-[120px]">{user.fullName}</button> : <button onClick={() => go('auth', 'login')} className="hidden sm:inline-flex px-4 py-2 rounded-xl bg-[#1E6BFF] text-xs font-bold">Sign In</button>}
+                        </>
+                      )}
                       <button onClick={() => setMenuOpen(!menuOpen)} className="lg:hidden px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Menu</button>
                     </div>
                   </div>
