@@ -1,12 +1,36 @@
 const API = "https://5sim.net/v1";
 const PAYSTACK = "https://api.paystack.co";
 
+const APP_ORIGIN = "https://quickmax-new.inhra-recruitment.workers.dev";
+
+const securityHeaders = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Strict-Transport-Security": "max-age=31536000",
+};
+
 const corsHeaders = {
+  ...securityHeaders,
   "Content-Type": "application/json",
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": APP_ORIGIN,
+  "Vary": "Origin",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
+
+function secureAssetResponse(response) {
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(securityHeaders)) {
+    headers.set(name, value);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -1312,7 +1336,16 @@ export default {
 
     try {
       if (request.method === "OPTIONS") {
-        return new Response(null, { headers: corsHeaders });
+        const origin = request.headers.get("Origin");
+        const headers = new Headers(securityHeaders);
+        if (origin === APP_ORIGIN) {
+          headers.set("Access-Control-Allow-Origin", APP_ORIGIN);
+          headers.set("Vary", "Origin");
+          headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+          headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+          headers.set("Access-Control-Max-Age", "86400");
+        }
+        return new Response(null, { status: 204, headers });
       }
 
       if (url.pathname === "/api/payments/paystack/webhook" && request.method === "POST") {
@@ -1442,7 +1475,7 @@ export default {
         return json({ error: "API endpoint not found." }, 404);
       }
 
-      if (env.ASSETS) return env.ASSETS.fetch(request);
+      if (env.ASSETS) return secureAssetResponse(await env.ASSETS.fetch(request));
 
       return new Response("QuickMax assets are not configured.", { status: 503 });
     } catch (error) {
