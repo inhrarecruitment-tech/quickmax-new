@@ -1554,10 +1554,11 @@
                             <div><span className="qm-eyebrow">YOUR ACTIVITY</span><h1 className="text-2xl sm:text-3xl font-extrabold mt-2">My Orders</h1><p className="text-sm text-slate-300 mt-2">Track your numbers, verification codes, and instant wallet refunds in one place.</p></div>
                             <div className="flex items-center gap-3"><div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3"><div className="text-[10px] uppercase tracking-wider text-slate-400">Wallet balance</div><div className="text-lg font-extrabold mt-1">GH₵ {balanceGhs.toFixed(2)}</div></div><button onClick={() => go('services')} className="px-4 py-3 rounded-xl bg-[#1E6BFF] text-xs font-extrabold">New Order</button></div>
                           </div>
-                          <div className="grid grid-cols-3 gap-2 mt-5">
-                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Total</div><div className="text-xl font-extrabold mt-1">{orders.length}</div></div>
-                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Awaiting code</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => !o.sms_code && ['pending','processing','completed'].includes(o.status)).length}</div></div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-5">
+                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Total orders</div><div className="text-xl font-extrabold mt-1">{orders.length}</div></div>
+                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Awaiting SMS</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => !o.sms_code && !o.refunded_at && ['pending','processing','completed'].includes(o.status)).length}</div></div>
                             <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Completed</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => !!o.sms_code).length}</div></div>
+                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Refunded</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => !!o.refunded_at).length}</div><div className="text-[10px] text-violet-200 mt-1">GH₵ {orders.filter(o => !!o.refunded_at).reduce((sum,o) => sum + Number(o.amount || 0),0).toFixed(2)} returned</div></div>
                           </div>
                         </section>
                         <div className="flex flex-col sm:flex-row gap-3">
