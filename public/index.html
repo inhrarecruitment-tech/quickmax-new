@@ -21,7 +21,6 @@
   <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <style>
     :root{color-scheme:dark;--qm-bg:#070d18;--qm-panel:#0d1728;--qm-panel-2:#101f35;--qm-line:rgba(148,174,211,.14);--qm-blue:#2878ff;--qm-blue-2:#63a0ff;--qm-text:#f4f7fc;--qm-muted:#91a1b8}
     *,*:before,*:after{box-sizing:border-box}
@@ -136,6 +135,39 @@
   SUPABASE_ANON_KEY: 'sb_publishable_1hYDuUTQsmVeCD34WOr7ng_hnlm0tmX',
   WORKER_API_URL: 'https://quickmax-new.inhra-recruitment.workers.dev',
 };
+
+    // Load receipt OCR only when an administrator actually scans a receipt.
+    // Keeping this large optional library out of initial page startup makes the
+    // customer marketplace load faster and reduces dependence on a third-party CDN.
+    let tesseractLoadPromise = null;
+    function loadTesseract() {
+      if (window.Tesseract?.recognize) return Promise.resolve(window.Tesseract);
+      if (tesseractLoadPromise) return tesseractLoadPromise;
+      tesseractLoadPromise = new Promise((resolve, reject) => {
+        const sources = [
+          'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+          'https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js',
+        ];
+        let index = 0;
+        const loadNext = () => {
+          if (window.Tesseract?.recognize) return resolve(window.Tesseract);
+          if (index >= sources.length) return reject(new Error('Receipt scanner could not be loaded.'));
+          const script = document.createElement('script');
+          script.src = sources[index++];
+          script.async = true;
+          script.onload = () => window.Tesseract?.recognize
+            ? resolve(window.Tesseract)
+            : loadNext();
+          script.onerror = loadNext;
+          document.head.appendChild(script);
+        };
+        loadNext();
+      }).catch(error => {
+        tesseractLoadPromise = null;
+        throw error;
+      });
+      return tesseractLoadPromise;
+    }
 
     const hasSupabase = Boolean(
       QUICKMAX_CONFIG.SUPABASE_URL &&
@@ -590,10 +622,10 @@
       };
       const scanMomoReceipt = async (payment) => {
         if (!payment?.screenshot_url) { notify('Receipt image is unavailable.'); return; }
-        if (!window.Tesseract?.recognize) { notify('Receipt scanner is still loading. Refresh the page and try again.'); return; }
         setAdminOcrBusy(payment.id);
         try {
-          const result = await window.Tesseract.recognize(payment.screenshot_url, 'eng');
+          const Tesseract = await loadTesseract();
+          const result = await Tesseract.recognize(payment.screenshot_url, 'eng');
           const rawText = String(result?.data?.text || '').trim();
           const compact = rawText.replace(/\s+/g, ' ');
           const txMatch = compact.match(/(?:transaction|txn|reference|receipt)\s*(?:id|no|number|#)?\s*[:#-]?\s*([A-Z0-9-]{6,})/i);
