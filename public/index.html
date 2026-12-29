@@ -390,6 +390,9 @@
       const [walletAdjustBusy, setWalletAdjustBusy] = useState(false);
       const [walletAdjustMessage, setWalletAdjustMessage] = useState("");
       const [walletAdjustRequestId, setWalletAdjustRequestId] = useState("");
+      const [paystackRecoveryReference, setPaystackRecoveryReference] = useState("");
+      const [paystackRecoveryBusy, setPaystackRecoveryBusy] = useState(false);
+      const [paystackRecoveryMessage, setPaystackRecoveryMessage] = useState("");
       const [adminPriceOverrides, setAdminPriceOverrides] = useState([]);
       const [priceCountry, setPriceCountry] = useState("GB");
       const [priceService, setPriceService] = useState("whatsapp");
@@ -503,6 +506,29 @@
           setWalletAdjustMessage(error.message || "Wallet adjustment failed. You can safely retry this same request.");
         } finally {
           setWalletAdjustBusy(false);
+        }
+      };
+
+      const recoverPaystackDeposit = async (e) => {
+        e.preventDefault();
+        setPaystackRecoveryMessage("");
+        const reference = paystackRecoveryReference.trim();
+        if (!/^QM_[a-f0-9]{32}$/i.test(reference)) {
+          setPaystackRecoveryMessage("Enter the exact QuickMax Paystack reference.");
+          return;
+        }
+        setPaystackRecoveryBusy(true);
+        try {
+          const result = await workerFetch("/api/admin/payments/paystack/recover", accessToken, {
+            method: "POST",
+            body: JSON.stringify({ reference })
+          });
+          setPaystackRecoveryMessage(result.message + " Amount: GH₵ " + Number(result.amountGhs || 0).toFixed(2) + ". Customer wallet balance: GH₵ " + Number(result.balanceGhs || 0).toFixed(2) + ".");
+          await loadAdminData();
+        } catch (error) {
+          setPaystackRecoveryMessage(error.message || "Unable to recover this payment.");
+        } finally {
+          setPaystackRecoveryBusy(false);
         }
       };
 
@@ -1028,6 +1054,14 @@
                             ].map((item)=><div key={item.label} className="qm-admin-stat p-4 sm:p-5"><div className="absolute -right-5 -top-5 w-20 h-20 rounded-full bg-blue-500/10 blur-xl"></div><div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-slate-400">{item.label}</span><span className="text-blue-300"><Icon name={item.icon} className="w-4 h-4"/></span></div><div className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3">{item.value}</div><div className="text-[10px] text-slate-500 mt-1">{item.sub}</div></div>)}
                           </div>
                           {adminData.customersError && <p className="text-xs text-amber-300 rounded-xl bg-amber-500/10 border border-amber-400/20 p-3">Customer list warning: {adminData.customersError}</p>}
+                          <section className="qm-admin-panel p-4 sm:p-5 space-y-3">
+                            <div><div className="text-[10px] uppercase tracking-[.2em] text-amber-300 font-extrabold">Payment recovery</div><h2 className="text-lg font-extrabold mt-1">Recover a verified Paystack deposit</h2><p className="text-xs text-slate-400 mt-1">Owner-only. QuickMax checks the transaction directly with Paystack and credits the customer recorded in verified payment metadata. Duplicate references cannot be credited twice.</p></div>
+                            <form onSubmit={recoverPaystackDeposit} className="flex flex-col sm:flex-row gap-3">
+                              <input value={paystackRecoveryReference} onChange={(e)=>setPaystackRecoveryReference(e.target.value)} placeholder="Paste Paystack reference (QM_…)" autoComplete="off" className="min-w-0 flex-1 rounded-xl bg-[#0A1428] border border-white/10 px-3 py-3 text-sm text-white"/>
+                              <button type="submit" disabled={paystackRecoveryBusy} className="px-5 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-sm font-extrabold disabled:opacity-50">{paystackRecoveryBusy ? "Verifying…" : "Verify & recover deposit"}</button>
+                            </form>
+                            {paystackRecoveryMessage && <p className="text-xs text-slate-200 break-words">{paystackRecoveryMessage}</p>}
+                          </section>
                           <div className="qm-admin-panel p-4 sm:p-5">
                             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                               <div><div className="text-[10px] uppercase tracking-[.2em] text-blue-300 font-extrabold">Financial operations</div><h2 className="text-lg sm:text-xl font-extrabold mt-1">Customer wallet management</h2><p className="text-xs text-slate-400 mt-1">Owner-authorized balance adjustments with mandatory audit reasons.</p></div>
