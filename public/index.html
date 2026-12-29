@@ -583,6 +583,7 @@
       const [momoError, setMomoError] = useState('');
       const [momoMessage, setMomoMessage] = useState('');
       const [momoRequests, setMomoRequests] = useState([]);
+      const [momoListLoading, setMomoListLoading] = useState(false);
       const [expandedMomoRequestId, setExpandedMomoRequestId] = useState('');
       const [adminMomoRequests, setAdminMomoRequests] = useState([]);
       const [knownAdminMomoIds, setKnownAdminMomoIds] = useState(null);
@@ -680,9 +681,12 @@
       };
 
       const loadMyMomoDeposits = async () => {
-        if (!accessToken) return;
+        if (!accessToken || momoListLoading) return;
+        setMomoListLoading(true);
+        setMomoError('');
         try { const result = await workerFetch('/api/deposits/momo', accessToken); setMomoRequests(result.requests || []); }
         catch (e) { setMomoError(e.message || 'Unable to load MoMo requests.'); }
+        finally { setMomoListLoading(false); }
       };
       const chooseMomoReceipt = (file) => {
         if (momoReceiptPreview) URL.revokeObjectURL(momoReceiptPreview);
@@ -1863,7 +1867,7 @@
                         </div>
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                           <section className="lg:col-span-7 qm-glass-card rounded-2xl p-4 sm:p-5 space-y-3">
-                            <div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold text-base">Deposit activity</h2><p className="text-[11px] text-slate-400">{momoRequests.length} request{momoRequests.length===1?'':'s'} · Tap a deposit to view details</p></div><button type="button" onClick={loadMyMomoDeposits} className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-bold text-blue-300">↻ Refresh</button></div>
+                            <div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold text-base">Deposit activity</h2><p className="text-[11px] text-slate-400">{momoRequests.length} request{momoRequests.length===1?'':'s'} · Tap a deposit to view details</p></div><button type="button" disabled={momoListLoading} onClick={loadMyMomoDeposits} className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-bold text-blue-300 disabled:opacity-50">{momoListLoading?'Loading…':'↻ Refresh'}</button></div>
                             {momoRequests.length? <div className="space-y-2">{momoRequests.map(req=>{const outstanding=Math.max(0,Number(req.requested_amount||0)-Number(req.verified_amount||0));const expanded=expandedMomoRequestId===req.id;return <div key={req.id} className="rounded-xl border border-white/10 bg-[#071020] overflow-hidden">
                               <button type="button" aria-expanded={expanded} onClick={()=>setExpandedMomoRequestId(expanded?'':req.id)} className="w-full min-w-0 p-3 flex items-center gap-3 text-left hover:bg-white/[.03]">
                                 <span className="h-9 w-9 shrink-0 rounded-lg bg-blue-500/10 text-blue-300 grid place-items-center text-sm">₵</span>
