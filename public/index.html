@@ -384,6 +384,8 @@
       const [momoRequests, setMomoRequests] = useState([]);
       const [expandedMomoRequestId, setExpandedMomoRequestId] = useState('');
       const [adminMomoRequests, setAdminMomoRequests] = useState([]);
+      const [knownAdminMomoIds, setKnownAdminMomoIds] = useState(null);
+      const [adminBrowserAlerts, setAdminBrowserAlerts] = useState(false);
       const [adminMomoBusy, setAdminMomoBusy] = useState(false);
       const [adminMomoAction, setAdminMomoAction] = useState('');
       const [adminMomoNote, setAdminMomoNote] = useState('');
@@ -480,6 +482,27 @@
         catch (e) { setAdminError(e.message || 'Unable to load manual MoMo deposits.'); }
         finally { setAdminMomoBusy(false); }
       };
+      const enableAdminBrowserAlerts = async () => {
+        if (!("Notification" in window)) { notify("This browser does not support desktop notifications."); return; }
+        const permission = await Notification.requestPermission();
+        if (permission === "granted") { setAdminBrowserAlerts(true); notify("QuickMax browser alerts are enabled on this device."); }
+        else notify("Notifications were not enabled. Check your browser site permissions.");
+      };
+      useEffect(() => {
+        if (page !== "admin" || !user || !accessToken) return;
+        const timer = window.setInterval(() => { if (document.visibilityState !== "hidden") loadAdminMomoDeposits(); }, 30000);
+        return () => window.clearInterval(timer);
+      }, [page, user?.id, accessToken]);
+      useEffect(() => {
+        if (page !== "admin" || !adminMomoRequests.length) return;
+        const currentIds = adminMomoRequests.flatMap(req => (req.payments || []).filter(p => p.status === "pending_review").map(p => p.id));
+        if (knownAdminMomoIds === null) { setKnownAdminMomoIds(currentIds); return; }
+        const newIds = currentIds.filter(id => !knownAdminMomoIds.includes(id));
+        if (newIds.length && "Notification" in window && Notification.permission === "granted") {
+          new Notification("QuickMax: New payment receipt", { body: newIds.length === 1 ? "A customer submitted a MoMo receipt. Open Master Admin to review." : newIds.length + " new MoMo receipts need review.", icon: "/icons/icon.svg", tag: "quickmax-new-deposit" });
+        }
+        setKnownAdminMomoIds(currentIds);
+      }, [adminMomoRequests, page]);
       const submitMomoReceipt = async (e, requestId = '', requestAmountOverride = null, networkOverride = '') => {
         e.preventDefault(); setMomoError(''); setMomoMessage('');
         if (!momoReceipt) { setMomoError('Choose your MoMo payment screenshot first.'); return; }
@@ -1155,7 +1178,7 @@
                           </div>
 
                           <section className="qm-admin-panel p-4 sm:p-5 space-y-4 border border-emerald-400/20">
-                            <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-[10px] uppercase tracking-[.2em] text-emerald-300 font-extrabold">Manual MoMo review</div><h2 className="text-lg sm:text-xl font-extrabold mt-1">Customer deposit receipts</h2><p className="text-xs text-slate-400 mt-1">Verify the actual transfer in your MoMo wallet before marking a receipt verified. Do not rely on screenshots alone.</p></div><button type="button" onClick={loadAdminMomoDeposits} disabled={adminMomoBusy} className="px-4 py-2 rounded-xl bg-emerald-700 text-xs font-bold">{adminMomoBusy?'Refreshing…':'Refresh MoMo requests'}</button></div>
+                            <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-[10px] uppercase tracking-[.2em] text-emerald-300 font-extrabold">Manual MoMo review</div><h2 className="text-lg sm:text-xl font-extrabold mt-1">Customer deposit receipts</h2><p className="text-xs text-slate-400 mt-1">Verify the actual transfer in your MoMo wallet before marking a receipt verified. Do not rely on screenshots alone.</p><p className="text-[11px] text-blue-200 mt-2">Auto-refreshes every 30 seconds while this admin page is open.</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={enableAdminBrowserAlerts} className="px-3 py-2 rounded-xl border border-blue-400/30 bg-blue-500/10 text-blue-200 text-xs font-bold">{("Notification" in window && Notification.permission==="granted")?"Alerts enabled":"Enable phone alerts"}</button><button type="button" onClick={loadAdminMomoDeposits} disabled={adminMomoBusy} className="px-4 py-2 rounded-xl bg-emerald-700 text-xs font-bold">{adminMomoBusy?'Refreshing…':'Refresh MoMo requests'}</button></div></div>
                             {adminMomoRequests.length?adminMomoRequests.map(req=><div key={req.id} className="rounded-xl border border-white/10 bg-[#071020] p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><div className="font-extrabold text-sm">Request {req.id.slice(0,8)}<div className="text-[10px] text-slate-500 font-normal">Customer ID: {req.user_id}</div></div><span className="text-[10px] uppercase font-bold text-blue-300">{req.status.replaceAll('_',' ')}</span></div>
                               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"><div><span className="block text-slate-500">Requested</span><b>GH₵ {Number(req.requested_amount).toFixed(2)}</b></div><div><span className="block text-slate-500">Verified</span><b>GH₵ {Number(req.verified_amount||0).toFixed(2)}</b></div><div><span className="block text-slate-500">Outstanding</span><b>GH₵ {Math.max(0,Number(req.requested_amount)-Number(req.verified_amount||0)).toFixed(2)}</b></div><div><span className="block text-slate-500">Network</span><b>{req.network}</b></div></div>
                               {req.payments?.map(p=><div key={p.id} className="rounded-lg border border-white/10 p-3 space-y-2 text-xs"><div className="flex flex-wrap justify-between gap-2"><b>Receipt {p.id.slice(0,8)} · claimed GH₵ {Number(p.claimed_amount).toFixed(2)}</b><span className="uppercase text-blue-300">{p.status}</span></div>{p.screenshot_url?<div className="rounded-xl border border-white/10 bg-[#050811] p-2 space-y-2"><button type="button" onClick={()=>setAdminReceiptPreview(p.screenshot_url)} className="block w-full text-left"><img src={p.screenshot_url} alt="Customer payment receipt" className="w-full max-h-64 object-contain rounded-lg bg-black/30"/><span className="block pt-2 text-center text-[11px] font-bold text-blue-300">Tap to enlarge receipt</span></button></div>:<span className="text-rose-300">Screenshot unavailable</span>}{p.status==='pending_review'&&<div className="flex flex-wrap gap-2"><input type="number" min="0.01" step="0.01" placeholder="Verified amount" value={adminMomoAmounts[p.id]??String(p.claimed_amount)} onChange={e=>setAdminMomoAmounts(v=>({...v,[p.id]:e.target.value}))} className="min-w-0 flex-1 rounded-lg bg-[#050811] border border-white/10 px-3 py-2"/><button type="button" disabled={adminMomoAction===p.id} onClick={()=>reviewMomoReceipt(p.id,'verified',adminMomoAmounts[p.id]??p.claimed_amount)} className="px-3 py-2 rounded-lg bg-emerald-700 font-bold">Mark verified</button><button type="button" disabled={adminMomoAction===p.id} onClick={()=>reviewMomoReceipt(p.id,'rejected',null)} className="px-3 py-2 rounded-lg bg-rose-700 font-bold">Reject</button></div>}{p.admin_note&&<p className="text-slate-400">Admin note: {p.admin_note}</p>}</div>)}
