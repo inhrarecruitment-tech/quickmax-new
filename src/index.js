@@ -386,6 +386,114 @@ async function getQuotes(countryCode, env) {
   return quotes;
 }
 
+async function verifyPaystackWebhookSignature(request, rawBody, env) {
+  const modernHeader = request.headers.get("Paystack-Signature") || request.headers.get("paystack-signature");
+  const legacyHeader = request.headers.get("x-paystack-signature");
+
+  async function hmacHex(secret, message) {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-512" },
+      false,
+      ["sign"]
+    );
+    const signature = await crypto.subtle.sign(
+      "HMAC",
+      key,
+      new TextEncoder().encode(message)
+    );
+    return Array.from(new Uint8Array(signature))
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
+  }
+
+  function equalHex(a, b) {
+    if (!/^[a-f0-9]+$/i.test(a) || !/^[a-f0-9]+$/i.test(b) || a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+  }
+
+  if (modernHeader) {
+    const secret = String(env.PAYSTACK_WEBHOOK_SECRET || "");
+    if (!secret.startsWith("whsec_")) return false;
+
+    const fields = modernHeader.split(",").map((part) => part.trim());
+    const timestampField = fields.find((part) => part.startsWith("t="));
+    const timestamp = timestampField ? timestampField.slice(2) : "";
+    const seconds = Number(timestamp);
+    if (!Number.isFinite(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300) return false;
+
+    const signatures = fields
+      .filter((part) => part.startsWith("v1="))
+      .map((part) => part.slice(3).split(":").pop())
+      .filter(Boolean);
+    if (!signatures.length) return false;
+
+    const expected = await hmacHex(secret, timestamp + "." + rawBody);
+    return signatures.some((signature) => equalHex(signature, expected));
+  }
+
+  // Legacy Paystack webhooks use X-Paystack-Signature with the API secret.
+  // This remains supported when a webhook signing secret has not been activated.
+  const apiSecret = String(env.PAYSTACK_SECRET_KEY || "");
+  if (!legacyHeader || !apiSecret.startsWith("sk_live_")) return false;
+  const expected = await hmacHex(apiSecret, rawBody);
+  return equalHex(legacyHeader.trim(), expected);
+}
+
+async function handlePaystackWebhook(request, env) {
+  const rawBody = await request.text();
+  const validSignature = await verifyPaystackWebhookSignature(request, rawBody, env);
+  if (!validSignature) {
+    return json({ error: "Invalid Paystack webhook signature." }, 401);
+  }
+
+  let event;
+  try {
+    event = JSON.parse(rawBody);
+  } catch {
+    return json({ error: "Invalid webhook payload." }, 400);
+  }
+
+  if (event?.event !== "charge.success") {
+    return json({ success: true, received: true, ignored: true });
+  }
+
+  const reference = String(event?.data?.reference || "");
+  const userId = String(event?.data?.metadata?.user_id || "");
+  if (!/^QM_[a-f0-9]{32}$/i.test(reference) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
+    return json({ error: "Invalid QuickMax payment metadata." }, 200);
+  }
+
+  try {
+    // Never trust the webhook amount or status alone. Re-verify the reference
+    // directly with Paystack before crediting the customer's wallet.
+    const verification = await verifyPayment(reference, { id: userId }, env);
+    const result = await verification.json();
+
+    if (verification.status >= 500) {
+      return json({ error: "Temporary payment verification failure. Paystack should retry." }, 500);
+    }
+    if (!verification.ok || !result.success) {
+      // A signed but invalid/non-QuickMax payment is acknowledged without credit.
+      return json({ success: true, received: true, credited: false, reason: result.error || "Payment not eligible." });
+    }
+
+    return json({
+      success: true,
+      received: true,
+      credited: Boolean(result.credited),
+      reference,
+    });
+  } catch {
+    // Return 5xx for transient API/database failures so Paystack can retry.
+    return json({ error: "Payment processing temporarily failed. Please retry." }, 500);
+  }
+}
+
 async function initializePayment(request, env) {
   const user = await getUser(request, env);
   const body = await request.json();
@@ -462,6 +570,7 @@ async function verifyPayment(reference, user, env) {
 
   if (
     payment.currency !== "GHS" ||
+    payment.metadata?.platform !== "QuickMax" ||
     payment.metadata?.user_id !== user.id ||
     !Number.isFinite(payment.amount) ||
     payment.amount < 100
@@ -844,6 +953,10 @@ export default {
     try {
       if (request.method === "OPTIONS") {
         return new Response(null, { headers: corsHeaders });
+      }
+
+      if (url.pathname === "/api/payments/paystack/webhook" && request.method === "POST") {
+        return await handlePaystackWebhook(request, env);
       }
 
       if (url.pathname === "/api/admin/customers/search" && request.method === "GET") {
