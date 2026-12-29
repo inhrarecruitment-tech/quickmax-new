@@ -23,281 +23,72 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <style>
-    body {
-      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-      background:
-        radial-gradient(circle at 18% 0%, rgba(30, 107, 255, 0.14), transparent 42%),
-        radial-gradient(circle at 86% 12%, rgba(15, 35, 71, 0.55), transparent 48%),
-        #050811;
-      color: #FFFFFF;
-      overflow-x: hidden;
-    }
-    input, select, textarea { font-size: 16px; }
-    .qm-glass {
-      background: rgba(9, 22, 46, 0.74);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-    }
-    .qm-glass-card {
-      background: linear-gradient(160deg, rgba(15, 35, 71, 0.62) 0%, rgba(8, 17, 36, 0.88) 100%);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
-    }
-    .qm-navy-gradient {
-      background: linear-gradient(135deg, #09162E 0%, #0E2247 55%, #071022 100%);
-    }
-    .qm-electric-shadow { box-shadow: 0 10px 28px -8px rgba(30, 107, 255, 0.45); }
-    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
-
-    /* Consistent responsive behaviour across customer and owner pages */
-    *, *::before, *::after { box-sizing: border-box; }
-    #root { min-height: 100vh; width: 100%; min-width: 0; }
-    main, section, article, form, .qm-glass-card, .qm-glass { min-width: 0; }
-    img, video, canvas, svg { max-width: 100%; }
-    button, input, select, textarea { max-width: 100%; }
-    button { touch-action: manipulation; }
-    @media (max-width: 640px) {
-      main { width: 100%; }
-      input, select, textarea { min-height: 44px; }
-      button { min-height: 40px; }
-      .qm-glass-card { overflow-wrap: anywhere; }
-    }
-
-    /* Premium owner console refresh */
-    .qm-admin-shell {
-      min-height:100vh;
-      color:#eef4ff;
-      background:
-        radial-gradient(ellipse at 78% 0%,rgba(37,99,235,.13),transparent 34rem),
-        linear-gradient(180deg,#080f1d 0%,#060b15 100%);
-    }
-    .qm-admin-shell .qm-admin-hero {
-      position:relative; isolation:isolate;
-      background:linear-gradient(112deg,rgba(13,29,55,.98),rgba(8,17,34,.96) 58%,rgba(10,25,49,.94));
-      border-bottom:1px solid rgba(125,166,235,.16);
-    }
-    .qm-admin-shell .qm-admin-hero:after {
-      content:"";position:absolute;z-index:-1;right:4%;top:-9rem;width:22rem;height:22rem;
-      border-radius:50%;background:rgba(37,99,235,.18);filter:blur(70px);pointer-events:none;
-    }
-    .qm-admin-shell .qm-admin-content {max-width:1440px;margin:0 auto;padding-top:30px;padding-bottom:48px}
-    .qm-admin-shell .qm-admin-stat {
-      position:relative;overflow:hidden;min-height:132px;
-      border:1px solid rgba(148,163,184,.14)!important;
-      border-radius:18px!important;
-      background:linear-gradient(145deg,rgba(20,36,62,.94),rgba(10,19,35,.98))!important;
-      box-shadow:0 14px 34px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.035);
-      transition:transform .2s ease,border-color .2s ease;
-    }
-    .qm-admin-shell .qm-admin-stat:hover {transform:translateY(-2px);border-color:rgba(96,165,250,.35)!important}
-    .qm-admin-shell .qm-admin-panel {
-      border:1px solid rgba(148,163,184,.15)!important;
-      border-radius:20px!important;
-      background:linear-gradient(145deg,rgba(15,29,51,.96),rgba(9,17,31,.98))!important;
-      box-shadow:0 16px 38px rgba(0,0,0,.17),inset 0 1px rgba(255,255,255,.035);
-    }
-    .qm-admin-shell .qm-admin-panel form {
-      background:rgba(3,9,20,.48)!important;
-      border:1px solid rgba(148,163,184,.13)!important;
-      border-radius:15px!important;
-    }
-    .qm-admin-shell input,.qm-admin-shell select,.qm-admin-shell textarea {
-      min-height:44px;
-      background:#0a1629!important;
-      border:1px solid rgba(148,163,184,.2)!important;
-      border-radius:11px!important;
-      color:#f1f5f9!important;
-      transition:border-color .18s ease,box-shadow .18s ease;
-    }
-    .qm-admin-shell input:focus,.qm-admin-shell select:focus,.qm-admin-shell textarea:focus {
-      outline:none;border-color:#438bff!important;box-shadow:0 0 0 3px rgba(59,130,246,.13);
-    }
-    .qm-admin-shell button[type=submit] {
-      min-height:44px;border-radius:11px!important;
-      letter-spacing:.01em;transition:transform .16s ease,filter .16s ease;
-    }
-    .qm-admin-shell button[type=submit]:not(:disabled):hover {filter:brightness(1.12);transform:translateY(-1px)}
-    .qm-admin-shell table {border-collapse:separate;border-spacing:0;width:100%}
-    .qm-admin-shell thead th {background:rgba(3,9,20,.45);padding-top:13px!important;padding-bottom:13px!important}
-    .qm-admin-shell tbody tr {transition:background .15s ease}
-    .qm-admin-shell tbody tr:hover {background:rgba(59,130,246,.055)}
-    .qm-admin-shell .qm-admin-section-kicker {font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:800;color:#7db4ff}
-    .qm-admin-shell .qm-admin-section-title {font-size:clamp(17px,2vw,21px);font-weight:800;letter-spacing:-.025em;color:#f8fbff}
-    .qm-admin-shell .qm-admin-hero h1 {letter-spacing:-.045em}
-    .qm-admin-shell .qm-admin-hero .qm-admin-subtitle {color:#a9b9d1;max-width:650px;line-height:1.7}
-    @media(max-width:640px) {
-      .qm-admin-shell .qm-admin-content {padding-top:20px;padding-bottom:30px}
-      .qm-admin-shell .qm-admin-stat {min-height:116px}
-      .qm-admin-shell .qm-admin-panel {border-radius:16px!important}
-    }
-
-    /* Modern page-specific customer experience */
-    .qm-page-hero{position:relative;isolation:isolate;overflow:hidden;border:1px solid rgba(125,166,235,.18);background:linear-gradient(118deg,rgba(13,32,63,.98),rgba(8,18,36,.96) 65%,rgba(14,43,82,.92));box-shadow:0 18px 48px -28px rgba(0,0,0,.8),inset 0 1px rgba(255,255,255,.04)}
-    .qm-page-hero:after{content:"";position:absolute;z-index:-1;width:240px;height:240px;right:-65px;top:-115px;border-radius:50%;background:rgba(37,116,255,.18);filter:blur(45px)}
-    .qm-eyebrow{font-size:10px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;color:#79b4ff}
-    main[data-page="dashboard"] .qm-glass-card{border-radius:20px}
-    main[data-page="dashboard"] .qm-glass-card:hover{border-color:rgba(96,165,250,.28)}
-    .qm-hero-orders{background:linear-gradient(115deg,#102c55 0%,#0b1c35 58%,#10284b 100%)}
-    .qm-hero-wallet{background:linear-gradient(115deg,#103a72 0%,#0b1d38 60%,#102c52 100%)}
-    .qm-hero-settings{background:linear-gradient(115deg,#172c4a 0%,#0b1b32 65%,#182f50 100%)}
-    .qm-hero-support{background:linear-gradient(115deg,#123b55 0%,#0b1d35 62%,#102e49 100%)}
-    .qm-hero-data{background:linear-gradient(115deg,#273451 0%,#101d34 60%,#26334d 100%)}
-    .qm-order-card{background:linear-gradient(145deg,rgba(16,35,65,.96),rgba(7,16,31,.98));border:1px solid rgba(148,163,184,.15);box-shadow:0 14px 34px -24px rgba(0,0,0,.85);transition:border-color .18s,transform .18s}
-    .qm-order-card:hover{border-color:rgba(96,165,250,.35);transform:translateY(-1px)}
-    .qm-wallet-page .qm-glass-card,.qm-settings-page .qm-glass-card,.qm-support-page .qm-glass-card{border-radius:20px}
-    main[data-page="services"] .qm-glass-card,main[data-page="marketplace"] .qm-glass-card,main[data-page="operators"] .qm-glass-card{transition:transform .18s,border-color .18s}
-    main[data-page="services"] .qm-glass-card:hover,main[data-page="marketplace"] .qm-glass-card:hover,main[data-page="operators"] .qm-glass-card:hover{transform:translateY(-2px);border-color:rgba(96,165,250,.32)}
-    main[data-page="wallet"] input,main[data-page="wallet"] select,main[data-page="settings"] input,main[data-page="support"] textarea,main[data-page="support"] input,main[data-page="support"] select{background:#081326;border-color:rgba(148,163,184,.2)}
-    @media(max-width:640px){.qm-page-hero{border-radius:20px}.qm-order-card{padding:14px}.qm-orders-page .qm-page-hero .grid{gap:7px}.qm-orders-page .qm-page-hero .grid>div{padding:10px}}
-
-  
-    /* QUICKMAX MARKETPLACE REDESIGN — customer experience only */
-    :root { color-scheme: dark; }
-    body {
-      background:
-        radial-gradient(ellipse at 12% -8%, rgba(30,107,255,.17), transparent 34rem),
-        radial-gradient(ellipse at 100% 22%, rgba(15,45,90,.22), transparent 38rem),
-        #070b14;
-      color:#f8fbff;
-    }
-    .qm-glass {
-      background:rgba(8,15,28,.88);
-      border-color:rgba(148,177,220,.13);
-      box-shadow:0 10px 30px rgba(0,0,0,.16);
-    }
-    .qm-glass-card {
-      background:linear-gradient(145deg,rgba(17,31,53,.96),rgba(9,17,31,.98));
-      border:1px solid rgba(135,166,210,.15);
-      border-radius:19px;
-      box-shadow:0 18px 42px -28px rgba(0,0,0,.9),inset 0 1px rgba(255,255,255,.035);
-      transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease;
-    }
-    .qm-glass-card:hover { border-color:rgba(73,145,255,.3); }
-    .qm-navy-gradient {
-      position:relative;isolation:isolate;overflow:hidden;
-      background:linear-gradient(125deg,#102b52 0%,#0b1b33 56%,#091426 100%);
-      border:1px solid rgba(119,166,235,.18);
-      box-shadow:0 24px 55px -38px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.045);
-    }
-    .qm-navy-gradient:after {
-      content:"";position:absolute;z-index:-1;right:-6rem;top:-9rem;width:22rem;height:22rem;
-      border-radius:50%;background:rgba(37,116,255,.2);filter:blur(68px);pointer-events:none;
-    }
-    .qm-page-hero {
-      border-radius:24px;
-      border-color:rgba(123,166,229,.2);
-      box-shadow:0 24px 55px -38px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.05);
-    }
-    .qm-eyebrow { color:#8bbcff; }
-    aside.hidden.lg\:flex {
-      background:linear-gradient(180deg,#0b1526,#080f1c)!important;
-      border-color:rgba(148,177,220,.12)!important;
-    }
-    header.sticky { backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px); }
-    main[data-page] {
-      min-height:calc(100vh - 64px);
-      background:radial-gradient(ellipse at 50% 0%,rgba(20,58,108,.11),transparent 42rem);
-    }
-    main[data-page="services"] .qm-glass-card,
-    main[data-page="marketplace"] .qm-glass-card,
-    main[data-page="operators"] .qm-glass-card {
-      border-radius:18px;
-      background:linear-gradient(150deg,rgba(18,34,59,.96),rgba(9,17,31,.98));
-    }
-    main[data-page="services"] button.qm-glass-card,
-    main[data-page="marketplace"] button.qm-glass-card,
-    main[data-page="operators"] button.qm-glass-card {
-      min-height:150px;
-      position:relative;
-      overflow:hidden;
-    }
-    main[data-page="services"] button.qm-glass-card:hover,
-    main[data-page="marketplace"] button.qm-glass-card:hover,
-    main[data-page="operators"] button.qm-glass-card:hover {
-      transform:translateY(-3px);
-      border-color:rgba(75,145,255,.55)!important;
-      box-shadow:0 18px 35px -24px rgba(30,107,255,.55);
-    }
-    main[data-page="dashboard"] .qm-glass-card,
-    main[data-page="wallet"] .qm-glass-card,
-    main[data-page="orders"] .qm-glass-card,
-    main[data-page="support"] .qm-glass-card,
-    main[data-page="settings"] .qm-glass-card { border-radius:20px; }
-    main[data-page="orders"] .qm-order-card {
-      border-radius:20px;
-      background:linear-gradient(145deg,#12233c,#0a1425);
-      border-color:rgba(145,174,216,.16);
-    }
-    main[data-page="orders"] .qm-order-card:hover { border-color:rgba(70,143,255,.42); }
-    main[data-page="order-waiting"] .qm-page-hero { padding-top:2rem;padding-bottom:2rem; }
-    main[data-page="order-waiting"] .qm-glass-card { border-radius:22px; }
-    main[data-page="wallet"] input,
-    main[data-page="wallet"] select,
-    main[data-page="settings"] input,
-    main[data-page="support"] input,
-    main[data-page="support"] select,
-    main[data-page="support"] textarea,
-    main[data-page="services"] input,
-    main[data-page="services"] select,
-    main[data-page="marketplace"] input,
-    main[data-page="marketplace"] select {
-      background:#081323!important;
-      border:1px solid rgba(148,177,220,.2)!important;
-      border-radius:13px!important;
-      color:#f8fbff!important;
-      min-height:48px;
-    }
-    main[data-page] button,
-    body > #root button { transition:filter .16s ease,transform .16s ease,border-color .16s ease; }
-    main[data-page] button:active { transform:scale(.985); }
-    .qm-home-hero {
-      position:relative;isolation:isolate;overflow:hidden;
-      background:
-        radial-gradient(ellipse at 84% 35%,rgba(37,116,255,.18),transparent 26rem),
-        linear-gradient(125deg,#0b1a30 0%,#081323 54%,#091a31 100%);
-      border-bottom:1px solid rgba(135,166,210,.12);
-    }
-    .qm-home-hero:before {
-      content:"";position:absolute;z-index:-1;left:-8rem;top:-14rem;width:30rem;height:30rem;
-      border:1px solid rgba(94,155,255,.1);border-radius:50%;box-shadow:0 0 0 36px rgba(94,155,255,.025),0 0 0 72px rgba(94,155,255,.02);
-      pointer-events:none;
-    }
-    .qm-home-search {
-      background:rgba(4,11,22,.82);
-      border:1px solid rgba(129,172,235,.24);
-      box-shadow:0 18px 44px -28px rgba(0,0,0,.9),inset 0 1px rgba(255,255,255,.05);
-    }
-    .qm-home-search:focus-within { border-color:rgba(83,151,255,.7);box-shadow:0 0 0 3px rgba(30,107,255,.12),0 18px 44px -28px rgba(0,0,0,.9); }
-    .qm-home-preview {
-      background:linear-gradient(145deg,rgba(18,39,69,.98),rgba(7,16,30,.98));
-      border:1px solid rgba(133,174,235,.23);
-      box-shadow:0 30px 70px -38px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.06);
-    }
-    .qm-home-step {
-      display:flex;align-items:center;gap:13px;padding:14px;
-      border-radius:15px;background:rgba(255,255,255,.035);
-      border:1px solid rgba(148,177,220,.12);
-    }
-    .qm-home-step-num {
-      width:34px;height:34px;display:grid;place-items:center;flex-shrink:0;
-      border-radius:11px;background:rgba(30,107,255,.16);border:1px solid rgba(82,151,255,.22);
-      color:#91bdff;font-size:11px;font-weight:900;
-    }
-    .qm-home-hero + section .qm-glass-card { border-radius:20px; }
-    footer { background:#080f1c!important;border-color:rgba(148,177,220,.12)!important; }
-    nav.fixed.bottom-0 { background:rgba(7,14,26,.94)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-color:rgba(148,177,220,.15)!important; }
-    @media(max-width:640px) {
-      .qm-home-hero { padding-top:2.4rem;padding-bottom:2.8rem; }
-      .qm-home-preview { border-radius:22px;padding:14px; }
-      main[data-page] { padding-bottom:12px; }
-      main[data-page="services"] button.qm-glass-card,
-      main[data-page="marketplace"] button.qm-glass-card { min-height:136px; }
-      .qm-page-hero { border-radius:20px; }
-    }
-
+    :root{color-scheme:dark;--qm-bg:#070d18;--qm-panel:#0d1728;--qm-panel-2:#101f35;--qm-line:rgba(148,174,211,.14);--qm-blue:#2878ff;--qm-blue-2:#63a0ff;--qm-text:#f4f7fc;--qm-muted:#91a1b8}
+    *,*:before,*:after{box-sizing:border-box}
+    html{scroll-behavior:smooth;background:var(--qm-bg)}
+    body{margin:0;min-width:320px;overflow-x:hidden;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--qm-text);background:radial-gradient(ellipse at 12% -10%,rgba(40,120,255,.17),transparent 34rem),radial-gradient(ellipse at 100% 16%,rgba(21,61,112,.16),transparent 38rem),var(--qm-bg)}
+    #root{min-height:100vh;width:100%;min-width:0}
+    input,select,textarea,button{font:inherit;max-width:100%;touch-action:manipulation}
+    input,select,textarea{font-size:16px}
+    button{cursor:pointer}
+    img,svg,video,canvas{max-width:100%}
+    ::selection{background:rgba(40,120,255,.35);color:#fff}
+    ::-webkit-scrollbar{width:8px;height:8px}
+    ::-webkit-scrollbar-thumb{background:#263b58;border-radius:20px}
+    ::-webkit-scrollbar-track{background:#091222}
+    .pb-safe{padding-bottom:env(safe-area-inset-bottom,0px)}
+    .qm-glass{background:rgba(9,18,32,.9);border:1px solid var(--qm-line);box-shadow:0 12px 34px rgba(0,0,0,.18);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+    .qm-glass-card{min-width:0;background:linear-gradient(145deg,rgba(17,32,54,.97),rgba(10,19,33,.99));border:1px solid var(--qm-line);border-radius:20px;box-shadow:0 18px 44px -30px rgba(0,0,0,.9),inset 0 1px rgba(255,255,255,.035);transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+    .qm-glass-card:hover{border-color:rgba(94,157,255,.32)}
+    .qm-navy-gradient,.qm-page-hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 88% 10%,rgba(40,120,255,.2),transparent 24rem),linear-gradient(125deg,#10284a 0%,#0b1a30 58%,#0a1526 100%);border:1px solid rgba(117,164,229,.2);box-shadow:0 24px 56px -38px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.05)}
+    .qm-page-hero{border-radius:24px}
+    .qm-page-hero:after{content:"";position:absolute;z-index:-1;width:230px;height:230px;right:-90px;top:-130px;border-radius:50%;background:rgba(49,132,255,.18);filter:blur(48px);pointer-events:none}
+    .qm-eyebrow{font-size:10px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;color:#8bbcff}
+    .qm-electric-shadow{box-shadow:0 12px 30px -12px rgba(40,120,255,.65)}
+    .qm-home-hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 82% 35%,rgba(40,120,255,.2),transparent 27rem),linear-gradient(125deg,#0b1b31,#081323 58%,#0b1c34);border-bottom:1px solid var(--qm-line)}
+    .qm-home-hero:before{content:"";position:absolute;z-index:-1;left:-9rem;top:-15rem;width:32rem;height:32rem;border:1px solid rgba(115,169,255,.12);border-radius:50%;box-shadow:0 0 0 38px rgba(115,169,255,.025),0 0 0 76px rgba(115,169,255,.018);pointer-events:none}
+    .qm-home-search{background:rgba(4,11,22,.86);border:1px solid rgba(129,172,235,.24);box-shadow:0 18px 44px -28px rgba(0,0,0,.9),inset 0 1px rgba(255,255,255,.05)}
+    .qm-home-search:focus-within{border-color:rgba(83,151,255,.72);box-shadow:0 0 0 3px rgba(40,120,255,.14),0 18px 44px -28px rgba(0,0,0,.9)}
+    .qm-home-preview{background:linear-gradient(145deg,rgba(18,39,69,.99),rgba(7,16,30,.99));border:1px solid rgba(133,174,235,.24);box-shadow:0 30px 70px -38px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.06)}
+    .qm-home-step{display:flex;align-items:center;gap:13px;padding:14px;border-radius:15px;background:rgba(255,255,255,.035);border:1px solid var(--qm-line)}
+    .qm-home-step-num{width:34px;height:34px;display:grid;place-items:center;flex-shrink:0;border-radius:11px;background:rgba(40,120,255,.16);border:1px solid rgba(82,151,255,.24);color:#a2c8ff;font-size:11px;font-weight:900}
+    aside.hidden.lg\\:flex{background:linear-gradient(180deg,#0b1729,#080f1b)!important;border-color:var(--qm-line)!important}
+    header.sticky{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+    main[data-page]{min-height:calc(100vh - 64px);min-width:0;background:radial-gradient(ellipse at 50% 0%,rgba(20,58,108,.1),transparent 42rem)}
+    main[data-page] input,main[data-page] select,main[data-page] textarea{background:#081426!important;border:1px solid rgba(148,177,220,.19)!important;border-radius:13px!important;color:#f5f8ff!important;min-height:46px}
+    main[data-page] input:focus,main[data-page] select:focus,main[data-page] textarea:focus{outline:none!important;border-color:#438bff!important;box-shadow:0 0 0 3px rgba(59,130,246,.14)!important}
+    main[data-page] button,body>#root button{transition:filter .16s ease,transform .16s ease,border-color .16s ease}
+    main[data-page] button:active{transform:scale(.985)}
+    main[data-page="services"] .qm-glass-card,main[data-page="marketplace"] .qm-glass-card,main[data-page="operators"] .qm-glass-card{border-radius:18px;background:linear-gradient(150deg,rgba(18,34,59,.97),rgba(9,17,31,.99))}
+    main[data-page="services"] button.qm-glass-card,main[data-page="marketplace"] button.qm-glass-card,main[data-page="operators"] button.qm-glass-card{min-height:142px;position:relative;overflow:hidden}
+    main[data-page="services"] button.qm-glass-card:hover,main[data-page="marketplace"] button.qm-glass-card:hover,main[data-page="operators"] button.qm-glass-card:hover{transform:translateY(-3px);border-color:rgba(75,145,255,.55)!important;box-shadow:0 18px 35px -24px rgba(30,107,255,.55)}
+    main[data-page="dashboard"] .qm-glass-card,main[data-page="wallet"] .qm-glass-card,main[data-page="orders"] .qm-glass-card,main[data-page="support"] .qm-glass-card,main[data-page="settings"] .qm-glass-card{border-radius:20px}
+    main[data-page="orders"] .qm-order-card{border-radius:20px;background:linear-gradient(145deg,#12233c,#0a1425);border-color:rgba(145,174,216,.16)}
+    main[data-page="orders"] .qm-order-card:hover{border-color:rgba(70,143,255,.42)}
+    main[data-page="order-waiting"] .qm-page-hero{padding-top:2rem;padding-bottom:2rem}
+    main[data-page="order-waiting"] .qm-glass-card{border-radius:22px}
+    .qm-hero-orders{background:linear-gradient(115deg,#102c55,#0b1c35 60%,#10284b)}
+    .qm-hero-wallet{background:linear-gradient(115deg,#103a72,#0b1d38 60%,#102c52)}
+    .qm-hero-settings{background:linear-gradient(115deg,#172c4a,#0b1b32 65%,#182f50)}
+    .qm-hero-support{background:linear-gradient(115deg,#123b55,#0b1d35 62%,#102e49)}
+    .qm-hero-data{background:linear-gradient(115deg,#273451,#101d34 60%,#26334d)}
+    footer{background:#080f1c!important;border-color:var(--qm-line)!important}
+    nav.fixed.bottom-0{background:rgba(7,14,26,.96)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-color:var(--qm-line)!important}
+    .qm-admin-shell{min-height:100vh;color:#eef4ff;background:radial-gradient(ellipse at 78% 0%,rgba(37,99,235,.13),transparent 34rem),linear-gradient(180deg,#080f1d,#060b15)}
+    .qm-admin-shell .qm-admin-hero{position:relative;isolation:isolate;background:linear-gradient(112deg,rgba(13,29,55,.98),rgba(8,17,34,.97) 58%,rgba(10,25,49,.95));border-bottom:1px solid rgba(125,166,235,.16)}
+    .qm-admin-shell .qm-admin-content{max-width:1440px;margin:0 auto;padding-top:28px;padding-bottom:48px}
+    .qm-admin-shell .qm-admin-stat{position:relative;overflow:hidden;min-height:124px;border:1px solid rgba(148,163,184,.14)!important;border-radius:18px!important;background:linear-gradient(145deg,rgba(20,36,62,.95),rgba(10,19,35,.99))!important;box-shadow:0 14px 34px rgba(0,0,0,.18);transition:transform .2s,border-color .2s}
+    .qm-admin-shell .qm-admin-stat:hover{transform:translateY(-2px);border-color:rgba(96,165,250,.35)!important}
+    .qm-admin-shell .qm-admin-panel{border:1px solid rgba(148,163,184,.15)!important;border-radius:20px!important;background:linear-gradient(145deg,rgba(15,29,51,.97),rgba(9,17,31,.99))!important;box-shadow:0 16px 38px rgba(0,0,0,.17)}
+    .qm-admin-shell input,.qm-admin-shell select,.qm-admin-shell textarea{min-height:44px;background:#0a1629!important;border:1px solid rgba(148,163,184,.2)!important;border-radius:11px!important;color:#f1f5f9!important}
+    .qm-admin-shell input:focus,.qm-admin-shell select:focus,.qm-admin-shell textarea:focus{outline:none;border-color:#438bff!important;box-shadow:0 0 0 3px rgba(59,130,246,.13)}
+    .qm-admin-shell table{border-collapse:separate;border-spacing:0;width:100%}
+    .qm-admin-shell thead th{background:rgba(3,9,20,.5);padding-top:13px!important;padding-bottom:13px!important}
+    .qm-admin-shell tbody tr:hover{background:rgba(59,130,246,.055)}
+    .qm-admin-shell .qm-admin-section-kicker{font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:800;color:#7db4ff}
+    .qm-admin-shell .qm-admin-section-title{font-size:clamp(17px,2vw,21px);font-weight:800;letter-spacing:-.025em;color:#f8fbff}
+    @media(max-width:640px){main[data-page]{padding-bottom:12px}.qm-home-hero{padding-top:2.4rem;padding-bottom:2.8rem}.qm-home-preview{border-radius:22px;padding:14px}.qm-page-hero{border-radius:20px}.qm-order-card{padding:14px}.qm-orders-page .qm-page-hero .grid{gap:7px}.qm-orders-page .qm-page-hero .grid>div{padding:10px}main[data-page="services"] button.qm-glass-card,main[data-page="marketplace"] button.qm-glass-card{min-height:132px}.qm-admin-shell .qm-admin-content{padding-top:20px;padding-bottom:30px}.qm-admin-shell .qm-admin-stat{min-height:112px}.qm-admin-shell .qm-admin-panel{border-radius:16px!important}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
   </style>
 </head>
 <body class="bg-[#050811] text-white antialiased">
