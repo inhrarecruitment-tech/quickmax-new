@@ -2098,7 +2098,38 @@
       );
     }
 
-    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    // Keep a visible recovery screen if a component render fails instead of leaving a blank page.
+    class ErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { hasError: false };
+      }
+      static getDerivedStateFromError() {
+        return { hasError: true };
+      }
+      componentDidCatch(error, info) {
+        console.error("QuickMax interface error:", error, info);
+      }
+      render() {
+        if (this.state.hasError) {
+          return (
+            <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: "24px", background: "#050811", color: "#fff", fontFamily: "system-ui,sans-serif" }}>
+              <div style={{ width: "100%", maxWidth: "440px", padding: "28px", border: "1px solid #26364f", borderRadius: "18px", background: "#0b1628", textAlign: "center" }}>
+                <div style={{ fontSize: "22px", fontWeight: 800 }}>QuickMax is recovering</div>
+                <p style={{ color: "#aab8cc", fontSize: "14px", lineHeight: 1.6, margin: "12px 0 20px" }}>This page encountered an unexpected display error. Your account and order records have not been changed by this screen.</p>
+                <button onClick={() => window.location.reload()} style={{ width: "100%", padding: "13px 16px", border: 0, borderRadius: "10px", background: "#1e6bff", color: "#fff", fontWeight: 700, cursor: "pointer" }}>Reload QuickMax</button>
+                <p style={{ color: "#8191a8", fontSize: "12px", marginTop: "16px" }}>Need help? Inhra.recruitment@gmail.com</p>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(
+      <ErrorBoundary><App /></ErrorBoundary>
+    );
   </script>
 </body>
 </html>
