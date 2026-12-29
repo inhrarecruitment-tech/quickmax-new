@@ -494,6 +494,65 @@ async function handlePaystackWebhook(request, env) {
   }
 }
 
+async function recoverPaystackDeposit(request, env) {
+  await getAdminUser(request, env);
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ error: "Invalid request body." }, 400); }
+
+  const reference = String(body.reference || "").trim();
+  if (!/^QM_[a-f0-9]{32}$/i.test(reference)) {
+    return json({ error: "Invalid QuickMax payment reference." }, 400);
+  }
+
+  // Verify with Paystack directly; never trust a browser-supplied amount or user ID.
+  const response = await fetch(
+    `${PAYSTACK}/transaction/verify/${encodeURIComponent(reference)}`,
+    { headers: { Authorization: `Bearer ${env.PAYSTACK_SECRET_KEY}` } }
+  );
+  const payload = await response.json();
+  if (!response.ok || !payload.status || payload.data?.status !== "success") {
+    return json({ error: "Paystack has not confirmed this payment as successful." }, 409);
+  }
+
+  const payment = payload.data;
+  const userId = String(payment.metadata?.user_id || "");
+  if (
+    payment.reference !== reference ||
+    payment.currency !== "GHS" ||
+    payment.metadata?.platform !== "QuickMax" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) ||
+    !Number.isSafeInteger(payment.amount) ||
+    payment.amount < 100
+  ) {
+    return json({ error: "Verified payment details do not match a valid QuickMax deposit." }, 409);
+  }
+
+  const credit = await db(env, "rpc/credit_wallet_from_paystack", {
+    method: "POST",
+    body: JSON.stringify({
+      p_user_id: userId,
+      p_reference: reference,
+      p_amount: payment.amount / 100,
+    }),
+  });
+
+  const wallets = await db(env, `wallets?user_id=eq.${userId}&select=balance`);
+  if (!wallets?.[0]) {
+    throw new Error("Customer wallet was not found after payment verification.");
+  }
+
+  return json({
+    success: true,
+    message: credit ? "Verified Paystack deposit recovered and credited." : "This payment reference was already credited; no duplicate credit was made.",
+    reference,
+    amountGhs: payment.amount / 100,
+    customerUserId: userId,
+    balanceGhs: Number(wallets[0].balance || 0),
+    creditedNow: Boolean(credit),
+  });
+}
+
 async function initializePayment(request, env) {
   const user = await getUser(request, env);
   const body = await request.json();
@@ -961,6 +1020,10 @@ export default {
 
       if (url.pathname === "/api/admin/customers/search" && request.method === "GET") {
         return await searchAdminCustomers(request, env);
+      }
+
+      if (url.pathname === "/api/admin/payments/paystack/recover" && request.method === "POST") {
+        return await recoverPaystackDeposit(request, env);
       }
 
       if (url.pathname === "/api/admin/wallet-adjust" && request.method === "POST") {
