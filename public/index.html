@@ -645,7 +645,7 @@
           return;
         }
         setAdminLoading(true); setAdminError('');
-        try { setAdminData(await workerFetch('/api/admin/overview', accessToken)); await loadAdminMomoDeposits(); }
+        try { setAdminData(await workerFetch('/api/admin/overview', accessToken)); await loadAdminMomoDeposits(); await loadMessageHistory(); }
         catch (e) { setAdminError(e.message || 'Unable to load admin data.'); }
         finally { setAdminLoading(false); }
       };
