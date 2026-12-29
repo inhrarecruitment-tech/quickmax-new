@@ -1221,13 +1221,30 @@
                     <CustomerGate user={user} authLoading={authLoading} go={go}>
                       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
                         <div className="qm-glass-card rounded-2xl p-6 flex flex-wrap justify-between items-center gap-4">
-                          <div><span className="text-xs font-bold uppercase text-[#60A5FA]">Customer Dashboard</span><h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Welcome back, {user?.fullName.split(' ')[0]}</h1><p className="text-xs text-slate-400">{user?.email}</p></div>
+                          <div><span className="text-xs font-bold uppercase text-[#60A5FA]">Customer Dashboard</span><h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Welcome back, {user?.fullName?.split(' ')[0] || 'Customer'}</h1><p className="text-xs text-slate-400">{user?.email}</p></div>
                           <div className="flex gap-2.5">
                             <button onClick={() => user && loadCustomerData(user.id, accessToken)} className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">{dataLoading ? 'Syncing...' : 'Sync'}</button>
                             <button onClick={() => go('services')} className="px-5 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold qm-electric-shadow">Order Virtual Number &rarr;</button>
                           </div>
                         </div>
 
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                          <button onClick={() => go('services')} className="qm-glass-card rounded-2xl p-4 text-left hover:border-blue-400/30"><span className="text-xl">🌍</span><div className="font-extrabold text-sm mt-2">Buy a number</div><div className="text-[11px] text-slate-400 mt-1">Browse countries and services</div></button>
+                          <button onClick={() => go('wallet')} className="qm-glass-card rounded-2xl p-4 text-left hover:border-blue-400/30"><span className="text-xl">＋</span><div className="font-extrabold text-sm mt-2">Fund wallet</div><div className="text-[11px] text-slate-400 mt-1">Add funds to your balance</div></button>
+                          <button onClick={() => go('orders')} className="qm-glass-card rounded-2xl p-4 text-left hover:border-blue-400/30"><span className="text-xl">▤</span><div className="font-extrabold text-sm mt-2">My orders</div><div className="text-[11px] text-slate-400 mt-1">Track numbers and refunds</div></button>
+                          <button onClick={() => go('support')} className="qm-glass-card rounded-2xl p-4 text-left hover:border-blue-400/30"><span className="text-xl">？</span><div className="font-extrabold text-sm mt-2">Get support</div><div className="text-[11px] text-slate-400 mt-1">Help with an order</div></button>
+                        </div>
+                        {orders.filter((o) => !o.sms_code && !o.refunded_at && ['pending','processing'].includes(String(o.status || '').toLowerCase())).length > 0 && (
+                          <section className="rounded-2xl border border-blue-400/25 bg-blue-500/[.08] p-5">
+                            <div className="flex items-center justify-between gap-3 mb-2"><div><span className="text-[10px] uppercase tracking-[.18em] font-extrabold text-blue-300">Continue where you left off</span><h2 className="text-lg font-extrabold mt-1">SMS orders in progress</h2></div><button onClick={() => go('orders')} className="text-xs font-bold text-blue-300">All orders →</button></div>
+                            {orders.filter((o) => !o.sms_code && !o.refunded_at && ['pending','processing'].includes(String(o.status || '').toLowerCase())).slice(0,3).map((o) => (
+                              <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3 border-t border-white/10">
+                                <div className="min-w-0"><div className="font-bold text-sm">{o.country_name || o.country_code || 'Virtual number'} · {o.service_name || o.service || 'SMS service'}</div><div className="text-xs text-slate-400 mt-1">{o.phone_number || o.reference || 'Waiting for SMS'} · GH₵ {Number(o.amount_ghs ?? o.amount ?? 0).toFixed(2)}</div></div>
+                                <button onClick={() => { setActiveOrder(o); go('order-waiting'); }} className="px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-extrabold">Continue waiting →</button>
+                              </div>
+                            ))}
+                          </section>
+                        )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-5">
                           <div className="lg:col-span-4 rounded-2xl bg-[#1E6BFF] p-5 qm-electric-shadow flex flex-col justify-between">
                             <div className="flex justify-between text-xs text-blue-100 font-semibold"><span>Wallet Balance</span><span>NON-WITHDRAWABLE</span></div>
