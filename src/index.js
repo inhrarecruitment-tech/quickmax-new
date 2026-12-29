@@ -525,6 +525,15 @@ async function adminSendCustomerMessage(request, env) {
   return json({ success: true, recipients: users.length, push, email, log: log?.[0] || null,
     note: "Accepted means the provider accepted the request; it does not confirm the customer saw it." });
 }
+async function getMyWebsiteNotifications(request, env) {
+  const user = await getUser(request, env);
+  const logs = await db(env, "quickmax_notification_logs?select=id,target_type,target_user_id,title,message,created_at&order=created_at.desc&limit=100");
+  const notifications = (logs || []).filter(item =>
+    item.target_type === "all" || item.target_user_id === user.id
+  ).slice(0, 50);
+  return json({ success: true, notifications });
+}
+
 async function getAdminCustomerMessages(request, env) {
   await getAdminUser(request, env);
   const logs = await db(env, "quickmax_notification_logs?select=*&order=created_at.desc&limit=50");
@@ -1502,6 +1511,10 @@ export default {
       }
       if (url.pathname === "/api/admin/momo-deposits/approve" && request.method === "POST") {
         return await approveMomoDeposit(request, env);
+      }
+
+      if (url.pathname === "/api/notifications" && request.method === "GET") {
+        return await getMyWebsiteNotifications(request, env);
       }
 
       if (url.pathname === "/api/admin/messages" && request.method === "GET") {
