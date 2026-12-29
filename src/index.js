@@ -491,7 +491,8 @@ async function handlePaystackWebhook(request, env) {
       credited: Boolean(result.credited),
       reference,
     });
-  } catch {
+  } catch (error) {
+    console.error("QuickMax Paystack webhook processing failed:", error?.message || String(error));
     // Return 5xx for transient API/database failures so Paystack can retry.
     return json({ error: "Payment processing temporarily failed. Please retry." }, 500);
   }
@@ -587,6 +588,7 @@ async function initializePayment(request, env) {
       amount: Math.round(amount * 100),
       currency: "GHS",
       reference,
+      callback_url: new URL(request.url).origin + "/",
       channels,
       metadata: {
         user_id: user.id,
