@@ -1086,10 +1086,11 @@ async function verifyPayment(reference, user, env) {
   const payment = result.data;
 
   if (
+    String(payment.reference || "") !== reference ||
     payment.currency !== "GHS" ||
     payment.metadata?.platform !== "QuickMax" ||
     payment.metadata?.user_id !== user.id ||
-    !Number.isFinite(payment.amount) ||
+    !Number.isSafeInteger(payment.amount) ||
     payment.amount < 100
   ) {
     return json({ error: "Payment details could not be validated." }, 400);
