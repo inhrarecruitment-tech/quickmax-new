@@ -441,7 +441,7 @@ async function verifyPaystackWebhookSignature(request, rawBody, env) {
   // Paystack's legacy X-Paystack-Signature is an HMAC-SHA512 of the exact
   // raw body using the live API secret. It remains valid while that key is active.
   const apiSecret = String(env.PAYSTACK_SECRET_KEY || "");
-  if (!legacyHeader || !apiSecret.startsWith("sk_live_")) return false;
+  if (!legacyHeader || !apiSecret) return false;
   const expected = await hmacHex(apiSecret, rawBody);
   return equalHex(legacyHeader.trim(), expected);
 }
