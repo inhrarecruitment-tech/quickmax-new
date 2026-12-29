@@ -311,6 +311,7 @@
       const [quotes, setQuotes] = useState([]);
       const [quotesLoading, setQuotesLoading] = useState(false);
       const [quotesErr, setQuotesErr] = useState('');
+      const [quotesUpdatedAt, setQuotesUpdatedAt] = useState(null);
       const [topSearch, setTopSearch] = useState('');
       const [search, setSearch] = useState('');
       const [region, setRegion] = useState('All');
@@ -320,6 +321,8 @@
       const [selService, setSelService] = useState('whatsapp');
       const [selOperator, setSelOperator] = useState('');
       const [orderFilter, setOrderFilter] = useState('all');
+      const [orderSearch, setOrderSearch] = useState('');
+      const [orderSort, setOrderSort] = useState('newest');
       const [busyId, setBusyId] = useState(null);
       const [orderClock, setOrderClock] = useState(Date.now());
       const [activeOrder, setActiveOrder] = useState(null);
@@ -877,12 +880,19 @@
         }
         const quoteCountry = page === 'admin' ? priceCountry : selCountry;
         let stop = false;
-        setQuotesLoading(true); setQuotesErr('');
-        workerFetch(`/api/5sim/prices?country=${encodeURIComponent(quoteCountry)}`, accessToken)
-          .then((r) => { if (!stop) setQuotes(r.quotes || []); })
-          .catch((e) => { if (!stop) setQuotesErr(e.message || 'Unable to load supplier quotes.'); })
-          .finally(() => { if (!stop) setQuotesLoading(false); });
-        return () => { stop = true; };
+        const refreshQuotes = (showLoader = false) => {
+          if (showLoader) setQuotesLoading(true);
+          setQuotesErr('');
+          workerFetch(`/api/5sim/prices?country=${encodeURIComponent(quoteCountry)}`, accessToken)
+            .then((r) => { if (!stop) { setQuotes(r.quotes || []); setQuotesUpdatedAt(Date.now()); } })
+            .catch((e) => { if (!stop) setQuotesErr(e.message || 'Unable to refresh live supplier prices.'); })
+            .finally(() => { if (!stop && showLoader) setQuotesLoading(false); });
+        };
+        refreshQuotes(true);
+        const timer = window.setInterval(() => {
+          if (document.visibilityState !== 'hidden') refreshQuotes(false);
+        }, 30000);
+        return () => { stop = true; window.clearInterval(timer); };
       }, [page, selCountry, priceCountry, accessToken]);
 
       useEffect(() => {
@@ -1059,6 +1069,19 @@
 
       const filteredCountries = useMemo(() => COUNTRIES.filter((c) => (c.name.toLowerCase().includes(search.toLowerCase()) || c.dial.includes(search)) && (region === 'All' || c.region === region)), [search, region]);
       const filteredServices = useMemo(() => SERVICES.filter((s) => s.name.toLowerCase().includes(srvSearch.toLowerCase()) && (srvCat === 'All' || s.cat === srvCat)), [srvSearch, srvCat]);
+      const visibleOrders = useMemo(() => {
+        const q = orderSearch.trim().toLowerCase();
+        return orders.filter((o) => {
+          const statusMatch = orderFilter === 'all' || (orderFilter === 'completed' ? !!o.sms_code : o.status === orderFilter);
+          const searchText = [o.reference, o.id, o.phone_number, o.country_name, o.country_code, o.service_name, o.service, o.status].filter(Boolean).join(' ').toLowerCase();
+          return statusMatch && (!q || searchText.includes(q));
+        }).sort((a,b) => {
+          if (orderSort === 'oldest') return new Date(a.created_at || 0) - new Date(b.created_at || 0);
+          if (orderSort === 'highest') return Number(b.amount || 0) - Number(a.amount || 0);
+          if (orderSort === 'lowest') return Number(a.amount || 0) - Number(b.amount || 0);
+          return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+        });
+      }, [orders, orderFilter, orderSearch, orderSort]);
       const quickResults = useMemo(() => {
         const q = topSearch.trim().toLowerCase();
         if (!q) return [];
@@ -1524,12 +1547,17 @@
                             <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Completed</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => !!o.sms_code).length}</div></div>
                           </div>
                         </section>
+                        <div className="flex flex-col sm:flex-row gap-3">
+                          <input value={orderSearch} onChange={(e) => setOrderSearch(e.target.value)} placeholder="Search by service, country, phone or order reference…" className="flex-1 px-4 py-3 rounded-xl bg-[#081426] border border-white/10 text-sm" />
+                          <select value={orderSort} onChange={(e) => setOrderSort(e.target.value)} className="sm:w-48 px-4 py-3 rounded-xl bg-[#081426] border border-white/10 text-sm"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="highest">Highest amount</option><option value="lowest">Lowest amount</option></select>
+                        </div>
                         <div className="flex flex-wrap gap-2">{['all', 'pending', 'processing', 'completed', 'failed', 'cancelled'].map((t) => <button key={t} onClick={() => setOrderFilter(t)} className={`px-3.5 py-2.5 rounded-xl text-xs font-bold capitalize transition ${orderFilter === t ? 'bg-[#1E6BFF] text-white shadow-lg shadow-blue-900/30' : 'bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10'}`}>{t}</button>)}</div>
-                        {orders.filter((o) => orderFilter === 'all' || (orderFilter === 'completed' ? !!o.sms_code : o.status === orderFilter)).length === 0 ? (
+                        <div className="text-[11px] text-slate-500">{visibleOrders.length} matching order{visibleOrders.length === 1 ? '' : 's'}</div>
+                        {visibleOrders.length === 0 ? (
                           <div className="qm-glass-card rounded-2xl p-12 text-center"><div className="mx-auto mb-3 w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-300 grid place-items-center"><Icon name="inbox" className="w-6 h-6"/></div><div className="font-bold">No orders to display</div><p className="text-xs text-slate-400 mt-2">Your virtual number orders will appear here.</p><button onClick={() => go('services')} className="mt-4 px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold">Explore Virtual Numbers</button></div>
                         ) : (
                           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                            {orders.filter((o) => orderFilter === 'all' || (orderFilter === 'completed' ? !!o.sms_code : o.status === orderFilter)).map((o) => {
+                            {visibleOrders.map((o) => {
                               const awaiting = !o.sms_code && ['pending','processing','completed'].includes(o.status);
                               const isWhatsApp = String(o.service_name || o.service || '').toLowerCase().includes('whatsapp');
                               return (
