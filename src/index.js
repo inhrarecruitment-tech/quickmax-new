@@ -448,6 +448,7 @@ async function notifyQuickMaxCustomer(env, userId, title, message, tag) {
         }
       } catch (_) { emailFailed++; }
     }
+    try { await db(env, "quickmax_notification_logs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ actor_user_id: null, target_type: "individual", target_user_id: userId, channel: emailAccepted || emailFailed ? "both" : "push", title, message, recipient_count: 1, push_accepted: push.accepted || 0, push_failed: push.failed || 0, email_accepted: emailAccepted, email_failed: emailFailed }) }); } catch (logError) { console.error("QuickMax automatic notification log failed:", logError.message); }
     console.log("QuickMax customer notification result", { userId, pushAccepted: push.accepted, pushFailed: push.failed, emailAccepted, emailFailed });
   } catch (error) { console.error("QuickMax customer notification failed:", error.message); }
 }
