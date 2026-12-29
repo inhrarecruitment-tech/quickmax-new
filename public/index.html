@@ -546,20 +546,21 @@
 
       useEffect(() => {
         if (page === 'admin' && user && accessToken) { loadAdminData(); loadAdminPrices().catch((e) => setPriceMessage(e.message || "Unable to load saved prices.")); }
-        if (page !== 'marketplace' && page !== 'operators' && page !== 'order') return;
+        if (page !== 'marketplace' && page !== 'operators' && page !== 'order' && page !== 'admin') return;
         if (!hasWorker) {
           setQuotes([]);
           setQuotesErr('Live 5SIM quotes require Cloudflare Worker configuration (WORKER_API_URL).');
           return;
         }
+        const quoteCountry = page === 'admin' ? priceCountry : selCountry;
         let stop = false;
         setQuotesLoading(true); setQuotesErr('');
-        workerFetch(`/api/5sim/prices?country=${encodeURIComponent(selCountry)}`, accessToken)
+        workerFetch(`/api/5sim/prices?country=${encodeURIComponent(quoteCountry)}`, accessToken)
           .then((r) => { if (!stop) setQuotes(r.quotes || []); })
           .catch((e) => { if (!stop) setQuotesErr(e.message || 'Unable to load supplier quotes.'); })
           .finally(() => { if (!stop) setQuotesLoading(false); });
         return () => { stop = true; };
-      }, [page, selCountry, accessToken]);
+      }, [page, selCountry, priceCountry, accessToken]);
 
       useEffect(() => {
         const operatorQuotes = quotes.find((q) => q.serviceId === selService)?.operators || [];
