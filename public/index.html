@@ -153,6 +153,151 @@
     main[data-page="wallet"] input,main[data-page="wallet"] select,main[data-page="settings"] input,main[data-page="support"] textarea,main[data-page="support"] input,main[data-page="support"] select{background:#081326;border-color:rgba(148,163,184,.2)}
     @media(max-width:640px){.qm-page-hero{border-radius:20px}.qm-order-card{padding:14px}.qm-orders-page .qm-page-hero .grid{gap:7px}.qm-orders-page .qm-page-hero .grid>div{padding:10px}}
 
+  
+    /* QUICKMAX MARKETPLACE REDESIGN — customer experience only */
+    :root { color-scheme: dark; }
+    body {
+      background:
+        radial-gradient(ellipse at 12% -8%, rgba(30,107,255,.17), transparent 34rem),
+        radial-gradient(ellipse at 100% 22%, rgba(15,45,90,.22), transparent 38rem),
+        #070b14;
+      color:#f8fbff;
+    }
+    .qm-glass {
+      background:rgba(8,15,28,.88);
+      border-color:rgba(148,177,220,.13);
+      box-shadow:0 10px 30px rgba(0,0,0,.16);
+    }
+    .qm-glass-card {
+      background:linear-gradient(145deg,rgba(17,31,53,.96),rgba(9,17,31,.98));
+      border:1px solid rgba(135,166,210,.15);
+      border-radius:19px;
+      box-shadow:0 18px 42px -28px rgba(0,0,0,.9),inset 0 1px rgba(255,255,255,.035);
+      transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease;
+    }
+    .qm-glass-card:hover { border-color:rgba(73,145,255,.3); }
+    .qm-navy-gradient {
+      position:relative;isolation:isolate;overflow:hidden;
+      background:linear-gradient(125deg,#102b52 0%,#0b1b33 56%,#091426 100%);
+      border:1px solid rgba(119,166,235,.18);
+      box-shadow:0 24px 55px -38px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.045);
+    }
+    .qm-navy-gradient:after {
+      content:"";position:absolute;z-index:-1;right:-6rem;top:-9rem;width:22rem;height:22rem;
+      border-radius:50%;background:rgba(37,116,255,.2);filter:blur(68px);pointer-events:none;
+    }
+    .qm-page-hero {
+      border-radius:24px;
+      border-color:rgba(123,166,229,.2);
+      box-shadow:0 24px 55px -38px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.05);
+    }
+    .qm-eyebrow { color:#8bbcff; }
+    aside.hidden.lg\:flex {
+      background:linear-gradient(180deg,#0b1526,#080f1c)!important;
+      border-color:rgba(148,177,220,.12)!important;
+    }
+    header.sticky { backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px); }
+    main[data-page] {
+      min-height:calc(100vh - 64px);
+      background:radial-gradient(ellipse at 50% 0%,rgba(20,58,108,.11),transparent 42rem);
+    }
+    main[data-page="services"] .qm-glass-card,
+    main[data-page="marketplace"] .qm-glass-card,
+    main[data-page="operators"] .qm-glass-card {
+      border-radius:18px;
+      background:linear-gradient(150deg,rgba(18,34,59,.96),rgba(9,17,31,.98));
+    }
+    main[data-page="services"] button.qm-glass-card,
+    main[data-page="marketplace"] button.qm-glass-card,
+    main[data-page="operators"] button.qm-glass-card {
+      min-height:150px;
+      position:relative;
+      overflow:hidden;
+    }
+    main[data-page="services"] button.qm-glass-card:hover,
+    main[data-page="marketplace"] button.qm-glass-card:hover,
+    main[data-page="operators"] button.qm-glass-card:hover {
+      transform:translateY(-3px);
+      border-color:rgba(75,145,255,.55)!important;
+      box-shadow:0 18px 35px -24px rgba(30,107,255,.55);
+    }
+    main[data-page="dashboard"] .qm-glass-card,
+    main[data-page="wallet"] .qm-glass-card,
+    main[data-page="orders"] .qm-glass-card,
+    main[data-page="support"] .qm-glass-card,
+    main[data-page="settings"] .qm-glass-card { border-radius:20px; }
+    main[data-page="orders"] .qm-order-card {
+      border-radius:20px;
+      background:linear-gradient(145deg,#12233c,#0a1425);
+      border-color:rgba(145,174,216,.16);
+    }
+    main[data-page="orders"] .qm-order-card:hover { border-color:rgba(70,143,255,.42); }
+    main[data-page="order-waiting"] .qm-page-hero { padding-top:2rem;padding-bottom:2rem; }
+    main[data-page="order-waiting"] .qm-glass-card { border-radius:22px; }
+    main[data-page="wallet"] input,
+    main[data-page="wallet"] select,
+    main[data-page="settings"] input,
+    main[data-page="support"] input,
+    main[data-page="support"] select,
+    main[data-page="support"] textarea,
+    main[data-page="services"] input,
+    main[data-page="services"] select,
+    main[data-page="marketplace"] input,
+    main[data-page="marketplace"] select {
+      background:#081323!important;
+      border:1px solid rgba(148,177,220,.2)!important;
+      border-radius:13px!important;
+      color:#f8fbff!important;
+      min-height:48px;
+    }
+    main[data-page] button,
+    body > #root button { transition:filter .16s ease,transform .16s ease,border-color .16s ease; }
+    main[data-page] button:active { transform:scale(.985); }
+    .qm-home-hero {
+      position:relative;isolation:isolate;overflow:hidden;
+      background:
+        radial-gradient(ellipse at 84% 35%,rgba(37,116,255,.18),transparent 26rem),
+        linear-gradient(125deg,#0b1a30 0%,#081323 54%,#091a31 100%);
+      border-bottom:1px solid rgba(135,166,210,.12);
+    }
+    .qm-home-hero:before {
+      content:"";position:absolute;z-index:-1;left:-8rem;top:-14rem;width:30rem;height:30rem;
+      border:1px solid rgba(94,155,255,.1);border-radius:50%;box-shadow:0 0 0 36px rgba(94,155,255,.025),0 0 0 72px rgba(94,155,255,.02);
+      pointer-events:none;
+    }
+    .qm-home-search {
+      background:rgba(4,11,22,.82);
+      border:1px solid rgba(129,172,235,.24);
+      box-shadow:0 18px 44px -28px rgba(0,0,0,.9),inset 0 1px rgba(255,255,255,.05);
+    }
+    .qm-home-search:focus-within { border-color:rgba(83,151,255,.7);box-shadow:0 0 0 3px rgba(30,107,255,.12),0 18px 44px -28px rgba(0,0,0,.9); }
+    .qm-home-preview {
+      background:linear-gradient(145deg,rgba(18,39,69,.98),rgba(7,16,30,.98));
+      border:1px solid rgba(133,174,235,.23);
+      box-shadow:0 30px 70px -38px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.06);
+    }
+    .qm-home-step {
+      display:flex;align-items:center;gap:13px;padding:14px;
+      border-radius:15px;background:rgba(255,255,255,.035);
+      border:1px solid rgba(148,177,220,.12);
+    }
+    .qm-home-step-num {
+      width:34px;height:34px;display:grid;place-items:center;flex-shrink:0;
+      border-radius:11px;background:rgba(30,107,255,.16);border:1px solid rgba(82,151,255,.22);
+      color:#91bdff;font-size:11px;font-weight:900;
+    }
+    .qm-home-hero + section .qm-glass-card { border-radius:20px; }
+    footer { background:#080f1c!important;border-color:rgba(148,177,220,.12)!important; }
+    nav.fixed.bottom-0 { background:rgba(7,14,26,.94)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-color:rgba(148,177,220,.15)!important; }
+    @media(max-width:640px) {
+      .qm-home-hero { padding-top:2.4rem;padding-bottom:2.8rem; }
+      .qm-home-preview { border-radius:22px;padding:14px; }
+      main[data-page] { padding-bottom:12px; }
+      main[data-page="services"] button.qm-glass-card,
+      main[data-page="marketplace"] button.qm-glass-card { min-height:136px; }
+      .qm-page-hero { border-radius:20px; }
+    }
+
   </style>
 </head>
 <body class="bg-[#050811] text-white antialiased">
@@ -1113,7 +1258,7 @@
         : [
             ...(user?.email?.toLowerCase() === 'inhra.recruitment@gmail.com' ? [{ key: 'admin', label: 'Master Admin', icon: 'settings' }] : []),
             { key: 'dashboard', label: 'Dashboard', icon: 'dash' },
-            { key: 'services', label: 'Virtual Numbers', icon: 'globe' },
+            { key: 'services', label: 'Buy Number', icon: 'globe' },
             { key: 'orders', label: 'My Orders', icon: 'orders' },
             { key: 'wallet', label: 'Wallet', icon: 'wallet' },
             { key: 'data-airtime', label: 'Data & Airtime', badge: 'SOON', icon: 'phone' },
@@ -1778,19 +1923,29 @@
 
               {page === 'home' ? (
                 <main className="flex-1 space-y-14 pb-12">
-                  <section className="qm-navy-gradient border-b border-white/10 py-14 sm:py-20 px-4">
-                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                      <div className="lg:col-span-6 space-y-5">
-                        <span className="inline-block px-3.5 py-1.5 rounded-full bg-[#1E6BFF]/15 border border-[#1E6BFF]/35 text-[#60A5FA] text-xs font-bold">CUSTOMER DIGITAL SERVICES &bull; GH₵</span>
-                        <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight">European Virtual Numbers &amp; Digital Services, <span className="text-[#1E6BFF]">Built for Speed &amp; Security.</span></h1>
-                        <p className="text-slate-300 text-sm sm:text-base max-w-xl">QuickMax connects customers to 20 European virtual number destinations, manual Mobile Money wallet funding, and Ghana telecom services.</p>
-                        <div className="flex flex-wrap gap-3"><button onClick={() => go('services')} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] font-bold text-sm qm-electric-shadow">Explore Services &rarr;</button><button onClick={() => go('auth', 'register')} className="px-6 py-3.5 rounded-xl bg-white/5 border border-white/15 font-bold text-sm">Get Started</button></div>
+                  <section className="qm-home-hero px-4 py-10 sm:py-16">
+                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+                      <div className="lg:col-span-7 space-y-5">
+                        <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/25 bg-blue-400/10 px-3.5 py-2 text-[10px] sm:text-xs font-extrabold tracking-wide text-blue-200"><span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.8)]"></span> QUICKMAX VIRTUAL NUMBER MARKETPLACE</div>
+                        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.08] tracking-tight max-w-3xl">Get a number.<br/><span className="text-blue-400">Receive your code.</span><br/>Keep moving.</h1>
+                        <p className="text-sm sm:text-base text-slate-300 max-w-xl leading-relaxed">Choose a service, country and available operator. Your number and verification SMS appear in a dedicated live order page.</p>
+                        <div className="qm-home-search flex flex-col sm:flex-row gap-2 p-2 rounded-2xl max-w-2xl">
+                          <div className="flex-1 flex items-center gap-3 px-3"><Icon name="globe" className="w-5 h-5 text-blue-300 shrink-0"/><input value={srvSearch} onChange={(e) => setSrvSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go('services'); }} placeholder="Search WhatsApp, Telegram, Google..." className="w-full bg-transparent border-0 outline-none text-sm py-3 text-white placeholder:text-slate-500"/></div>
+                          <button onClick={() => go('services')} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] font-extrabold text-sm qm-electric-shadow">Find a service <span className="ml-2">→</span></button>
+                        </div>
+                        <div className="flex flex-wrap gap-2 text-[11px] text-slate-400"><span className="mr-1">Popular:</span>{SERVICES.slice(0,4).map((s) => <button key={s.id} onClick={() => { setSelService(s.id); go('marketplace'); }} className="rounded-full border border-white/10 bg-white/[.04] px-3 py-1.5 text-slate-200 hover:border-blue-400/50">{s.name}</button>)}</div>
+                        <div className="flex flex-wrap gap-5 pt-2 text-[11px] font-semibold text-slate-400"><span>✓ Live operator prices</span><span>✓ GH₵ wallet checkout</span><span>✓ Live SMS tracking</span></div>
                       </div>
-                      <div className="lg:col-span-6">
-                        <div className="qm-glass-card rounded-2xl p-6 max-w-md mx-auto space-y-4">
-                          <div className="flex justify-between text-xs font-bold"><span className="text-[#60A5FA]">QUICKMAX PLATFORM</span><span>GH₵</span></div>
-                          <div className="p-4 rounded-xl bg-[#050811] border border-white/10"><div className="text-[10px] text-slate-400">EUROPEAN VIRTUAL NUMBERS</div><div className="text-lg font-extrabold mt-1">20 European Countries</div></div>
-                          <div className="grid grid-cols-2 gap-3"><div className="p-3.5 rounded-xl bg-[#050811] border border-white/10"><div className="text-[10px] text-[#60A5FA] font-bold">PAYMENTS</div><div className="font-extrabold mt-0.5">Manual MoMo</div></div><div className="p-3.5 rounded-xl bg-[#1E6BFF]"><div className="text-[10px] text-blue-100 font-bold">ARCHITECTURE</div><div className="font-extrabold mt-0.5">Supabase + Workers</div></div></div>
+                      <div className="lg:col-span-5">
+                        <div className="qm-home-preview rounded-[28px] p-4 sm:p-5 max-w-lg mx-auto">
+                          <div className="flex items-center justify-between px-1 pb-4"><div><div className="text-[10px] font-extrabold tracking-[.18em] text-blue-300">QUICKMAX</div><div className="text-lg font-extrabold mt-1">Start a new order</div></div><div className="rounded-xl bg-blue-500/15 border border-blue-400/20 px-3 py-2 text-[10px] font-bold text-blue-200">GH₵ WALLET</div></div>
+                          <div className="space-y-2">
+                            <div className="qm-home-step"><span className="qm-home-step-num">01</span><div className="flex-1"><div className="text-[10px] text-slate-400">SELECT SERVICE</div><div className="font-bold text-sm mt-1">WhatsApp, Telegram, Google &amp; more</div></div><span className="text-blue-300">→</span></div>
+                            <div className="qm-home-step"><span className="qm-home-step-num">02</span><div className="flex-1"><div className="text-[10px] text-slate-400">CHOOSE COUNTRY</div><div className="font-bold text-sm mt-1">20 supported destinations</div></div><span className="text-blue-300">→</span></div>
+                            <div className="qm-home-step"><span className="qm-home-step-num">03</span><div className="flex-1"><div className="text-[10px] text-slate-400">COMPARE OPERATORS</div><div className="font-bold text-sm mt-1">See live availability and prices</div></div><span className="text-blue-300">→</span></div>
+                          </div>
+                          <button onClick={() => go('services')} className="w-full mt-4 rounded-xl bg-[#1E6BFF] py-3.5 text-sm font-extrabold">Browse virtual numbers</button>
+                          <div className="grid grid-cols-3 gap-2 mt-3"><div className="rounded-xl bg-white/[.04] p-3 text-center"><div className="text-lg font-extrabold">20</div><div className="text-[9px] text-slate-400">Countries</div></div><div className="rounded-xl bg-white/[.04] p-3 text-center"><div className="text-lg font-extrabold">Live</div><div className="text-[9px] text-slate-400">Prices</div></div><div className="rounded-xl bg-white/[.04] p-3 text-center"><div className="text-lg font-extrabold">24/7</div><div className="text-[9px] text-slate-400">Order checks</div></div></div>
                         </div>
                       </div>
                     </div>
@@ -1900,7 +2055,7 @@
             </nav>
           ) : (
             <nav className="lg:hidden fixed bottom-0 inset-x-0 qm-glass border-t border-white/10 grid grid-cols-5 h-16 z-40 pb-safe">
-              {[['home', 'Home'], ['dashboard', 'Dash'], ['marketplace', 'Numbers'], ['orders', 'Orders'], ['wallet', 'Wallet']].map(([k, l]) => (
+              {[['home', 'Home'], ['services', 'Buy'], ['orders', 'Orders'], ['wallet', 'Wallet'], ['support', 'Help']].map(([k, l]) => (
                 <button key={k} onClick={() => go(k)} className={`text-[11px] font-bold ${page === k ? 'text-[#60A5FA]' : 'text-slate-400'}`}>{l}</button>
               ))}
             </nav>
