@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "QuickMax Digital Services",
+  "short_name": "QuickMax",
+  "description": "Access QuickMax virtual numbers and digital services.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#050811",
+  "theme_color": "#050811",
+  "categories": ["business", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
