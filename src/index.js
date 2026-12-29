@@ -415,28 +415,31 @@ async function verifyPaystackWebhookSignature(request, rawBody, env) {
     return diff === 0;
   }
 
+  // Prefer the modern signing secret when configured. Paystack can also
+  // include the legacy header while the API secret remains active, so retain
+  // that verified fallback rather than rejecting a valid legacy signature.
   if (modernHeader) {
     const secret = String(env.PAYSTACK_WEBHOOK_SECRET || "");
-    if (!secret.startsWith("whsec_")) return false;
-
-    const fields = modernHeader.split(",").map((part) => part.trim());
-    const timestampField = fields.find((part) => part.startsWith("t="));
-    const timestamp = timestampField ? timestampField.slice(2) : "";
-    const seconds = Number(timestamp);
-    if (!Number.isFinite(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300) return false;
-
-    const signatures = fields
-      .filter((part) => part.startsWith("v1="))
-      .map((part) => part.slice(3).split(":").pop())
-      .filter(Boolean);
-    if (!signatures.length) return false;
-
-    const expected = await hmacHex(secret, timestamp + "." + rawBody);
-    return signatures.some((signature) => equalHex(signature, expected));
+    if (secret.startsWith("whsec_")) {
+      const fields = modernHeader.split(",").map((part) => part.trim());
+      const timestampField = fields.find((part) => part.startsWith("t="));
+      const timestamp = timestampField ? timestampField.slice(2) : "";
+      const seconds = Number(timestamp);
+      if (Number.isFinite(seconds) && Math.abs(Date.now() / 1000 - seconds) <= 300) {
+        const signatures = fields
+          .filter((part) => part.startsWith("v1="))
+          .map((part) => part.slice(3).split(":").pop())
+          .filter(Boolean);
+        if (signatures.length) {
+          const expected = await hmacHex(secret, timestamp + "." + rawBody);
+          if (signatures.some((signature) => equalHex(signature, expected))) return true;
+        }
+      }
+    }
   }
 
-  // Legacy Paystack webhooks use X-Paystack-Signature with the API secret.
-  // This remains supported when a webhook signing secret has not been activated.
+  // Paystack's legacy X-Paystack-Signature is an HMAC-SHA512 of the exact
+  // raw body using the live API secret. It remains valid while that key is active.
   const apiSecret = String(env.PAYSTACK_SECRET_KEY || "");
   if (!legacyHeader || !apiSecret.startsWith("sk_live_")) return false;
   const expected = await hmacHex(apiSecret, rawBody);
