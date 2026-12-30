@@ -600,15 +600,18 @@
     }
 
     function ServiceLogo({ service, large = false }) {
-      const styles = {
-        whatsapp: ['#25D366', 'WA', '#FFFFFF'], telegram: ['#229ED9', '➤', '#FFFFFF'],
-        google: ['#FFFFFF', 'G', '#4285F4'], openai: ['#111827', 'AI', '#FFFFFF'],
-        paypal: ['#003087', 'P', '#FFFFFF'], amazon: ['#232F3E', 'a', '#FF9900'],
-        uber: ['#FFFFFF', 'U', '#111827'], signal: ['#3A76F0', 'S', '#FFFFFF'],
-        discord: ['#5865F2', 'DC', '#FFFFFF'], tiktok: ['#111827', '♪', '#25F4EE']
+      const brand = {
+        whatsapp: 'whatsapp', telegram: 'telegram', google: 'google',
+        openai: 'openai', paypal: 'paypal', amazon: 'amazon',
+        uber: 'uber', signal: 'signal', discord: 'discord', tiktok: 'tiktok'
       };
-      const [bg, mark, color] = styles[service.id] || [service.bg, service.tag, service.fg];
-      return <span className={`${large ? 'w-14 h-14 rounded-2xl text-xl' : 'w-11 h-11 rounded-xl text-base'} inline-flex items-center justify-center font-black shrink-0 shadow-lg ring-1 ring-white/15`} style={{background:bg,color}}>{mark}</span>;
+      const slug = brand[service.id];
+      const size = large ? 'w-14 h-14 rounded-2xl' : 'w-11 h-11 rounded-xl';
+      return (
+        <span className={`${size} inline-flex items-center justify-center bg-white shrink-0 shadow-lg ring-1 ring-white/15 p-2.5`}>
+          {slug ? <img src={`https://cdn.simpleicons.org/${slug}`} alt={service.name + ' logo'} className="w-full h-full object-contain" loading="lazy" onError={(e) => { e.currentTarget.style.display='none'; e.currentTarget.parentElement.textContent=service.tag; e.currentTarget.parentElement.style.color='#111827'; e.currentTarget.parentElement.style.fontWeight='900'; }} /> : service.tag}
+        </span>
+      );
     }
 
     function Icon({ name, className = 'w-4 h-4' }) {
@@ -2081,7 +2084,7 @@
                             {momoStep===2 && <section className="space-y-4">
                               <div><h2 className="font-extrabold text-lg">02. Payment recipient</h2><p className="text-xs text-slate-400 mt-1">Check the recipient carefully before sending your money.</p></div>
                               <div className="rounded-2xl border border-white/10 bg-[#071020] p-4 space-y-3">
-                                <div className="flex items-center gap-3"><div className="h-11 w-11 rounded-xl bg-amber-300 text-amber-950 grid place-items-center font-extrabold text-xs">MTN</div><div><div className="font-extrabold">{momoNetwork==='mtn'?'MTN Mobile Money':momoNetwork==='telecel'?'Telecel Cash':'AT Money'}</div><div className="text-[11px] text-slate-400">Recipient account</div></div></div>
+                                <div className="flex items-center gap-3"><div className={`h-11 w-11 rounded-xl grid place-items-center p-1.5 shrink-0 ${momoNetwork==='mtn'?'bg-[#FFCC00]':momoNetwork==='telecel'?'bg-white':'bg-[#0055B8]'}`}><img src={momoNetwork==='mtn'?'https://cdn.simpleicons.org/mtn/000000':momoNetwork==='telecel'?'https://cdn.simpleicons.org/telecel/000000':'https://cdn.simpleicons.org/airteltigo/FFFFFF'} alt={momoNetwork==='mtn'?'MTN logo':momoNetwork==='telecel'?'Telecel logo':'AT Ghana logo'} className="max-w-full max-h-full object-contain" loading="lazy" onError={(e)=>{e.currentTarget.style.display='none';e.currentTarget.parentElement.textContent=momoNetwork==='mtn'?'MTN':momoNetwork==='telecel'?'telecel':'AT';e.currentTarget.parentElement.style.fontWeight='900';e.currentTarget.parentElement.style.fontSize='10px';}} /></div><div><div className="font-extrabold">{momoNetwork==='mtn'?'MTN Mobile Money':momoNetwork==='telecel'?'Telecel Cash':'AT Money'}</div><div className="text-[11px] text-slate-400">Recipient account</div></div></div>
                                 <div className="rounded-xl bg-[#050811] p-4"><div className="text-[10px] text-slate-500 uppercase tracking-wider">Account name</div><div className="font-extrabold mt-1">Christopher Yeboah</div><div className="text-[10px] text-slate-500 uppercase tracking-wider mt-4">Mobile money number</div><div className="text-2xl font-extrabold tracking-wide mt-1">024 953 0892</div><button type="button" onClick={()=>{navigator.clipboard?.writeText('0249530892');notify('Payment number copied.');}} className="mt-3 w-full rounded-xl border border-blue-400/30 bg-blue-500/10 py-3 text-xs font-bold text-blue-200">Copy recipient number</button></div>
                                 <div className="flex items-center justify-between border-t border-white/10 pt-3"><span className="text-xs text-slate-400">Exact amount to send</span><strong className="text-xl">GH₵ {Number(momoAmount||0).toFixed(2)}</strong></div>
                                 <div className="flex items-center justify-between"><span className="text-xs text-slate-400">Selected network</span><strong className="text-xs">{momoNetwork.toUpperCase()}</strong></div>
