@@ -435,13 +435,14 @@
     }
 
 
-    /* Customer typography refinement: slightly more compact while remaining readable. */
-    #root > div:not(.qm-admin-shell) .font-extrabold { font-weight: 700 !important; }
-    #root > div:not(.qm-admin-shell) .font-bold { font-weight: 600 !important; }
-    #root > div:not(.qm-admin-shell) main h1 { font-size: clamp(1.5rem, 3.4vw, 2.35rem); font-weight: 700 !important; letter-spacing: -.03em; }
-    #root > div:not(.qm-admin-shell) main h2 { font-size: clamp(1.2rem, 2.6vw, 1.65rem); font-weight: 700 !important; letter-spacing: -.02em; }
-    #root > div:not(.qm-admin-shell) main h3 { font-weight: 650 !important; }
-    #root > div:not(.qm-admin-shell) main p { line-height: 1.6; }
+    /* Customer typography refinement: compact, clear sizing across the customer website. */
+    #root > div:not(.qm-admin-shell) main { font-size: .94rem; }
+    #root > div:not(.qm-admin-shell) .font-extrabold { font-weight: 650 !important; }
+    #root > div:not(.qm-admin-shell) .font-bold { font-weight: 550 !important; }
+    #root > div:not(.qm-admin-shell) main h1 { font-size: clamp(1.35rem, 3vw, 2.1rem); font-weight: 700 !important; letter-spacing: -.03em; }
+    #root > div:not(.qm-admin-shell) main h2 { font-size: clamp(1.08rem, 2.3vw, 1.45rem); font-weight: 650 !important; letter-spacing: -.02em; }
+    #root > div:not(.qm-admin-shell) main h3 { font-size: .96em; font-weight: 650 !important; }
+    #root > div:not(.qm-admin-shell) main p { font-size: .94em; line-height: 1.55; }
   </style>
 </head>
 <body class="bg-[#050811] text-white antialiased">
