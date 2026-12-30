@@ -667,17 +667,30 @@
       useEffect(() => {
         if (page !== 'order-waiting' || !activeOrder?.id || !accessToken) return;
         let stopped = false;
+        let checking = false;
+        let timer = null;
         const check = async () => {
+          if (stopped || checking) return;
+          checking = true;
+          let keepPolling = true;
           try {
             const result = await workerFetch(`/api/orders/${encodeURIComponent(activeOrder.id)}`, accessToken);
-            if (stopped || !result.order) return;
-            setActiveOrder(result.order);
-            setOrders(previous => previous.map(item => item.id === result.order.id ? result.order : item));
-          } catch (error) { if (!stopped) console.warn('QuickMax SMS status check:', error.message); }
+            if (stopped) return;
+            if (result.order) {
+              setActiveOrder(result.order);
+              setOrders(previous => previous.map(item => item.id === result.order.id ? result.order : item));
+              const status = String(result.order.status || '').toLowerCase();
+              keepPolling = !result.order.sms_code && ['pending', 'processing', 'completed'].includes(status);
+            }
+          } catch (error) {
+            if (!stopped) console.warn('QuickMax SMS status check:', error.message);
+          } finally {
+            checking = false;
+            if (!stopped && keepPolling) timer = window.setTimeout(check, 3000);
+          }
         };
         check();
-        const timer = window.setInterval(check, 8000);
-        return () => { stopped = true; window.clearInterval(timer); };
+        return () => { stopped = true; if (timer) window.clearTimeout(timer); };
       }, [page, activeOrder?.id, accessToken]);
       const [depositAmt, setDepositAmt] = useState('100');
       const [channel, setChannel] = useState('Mobile Money');
