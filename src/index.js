@@ -56,6 +56,29 @@ function countrySlug(code) {
   return map[code];
 }
 
+const AFRICAN_COUNTRY_CODES = new Set(["DZ","AO","BJ","BW","BF","BI","CV","CM","CF","TD","KM","CG","CD","CI","DJ","EG","GQ","ER","SZ","ET","GA","GM","GH","GN","GW","KE","LS","LR","LY","MG","MW","ML","MR","MU","MA","MZ","NA","NE","NG","RW","ST","SN","SC","SL","SO","ZA","SS","SD","TZ","TG","TN","UG","ZM","ZW"]);
+
+async function getFiveSimCountries() {
+  const response = await fetch(`${API}/guest/countries`);
+  if (!response.ok) throw new Error("Unable to load the 5SIM country directory.");
+  const payload = await response.json();
+  const entries = Array.isArray(payload) ? payload.map((item) => [item.slug || item.name || item.text_en, item]) : Object.entries(payload || {});
+  return entries.map(([slug, item]) => {
+    const code = String(item.iso || item.iso_code || item.countryCode || item.code || "").toUpperCase();
+    const name = String(item.text_en || item.name || item.title || slug || "").trim();
+    const dial = String(item.prefix || item.phone_code || item.dial_code || "");
+    return { code, name, dial, slug: String(slug).toLowerCase(), region: "International" };
+  }).filter((item) => /^[A-Z]{2}$/.test(item.code) && item.name && !AFRICAN_COUNTRY_CODES.has(item.code)).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function getFiveSimCountrySlug(countryCode) {
+  const code = String(countryCode || "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code) || AFRICAN_COUNTRY_CODES.has(code)) return null;
+  const countries = await getFiveSimCountries();
+  return countries.find((item) => item.code === code)?.slug || null;
+}
+
+
 const SERVICES = [
   "whatsapp", "telegram", "google", "openai", "paypal",
   "amazon", "uber", "signal", "discord", "tiktok",
@@ -209,7 +232,7 @@ async function saveAdminPrice(request, env) {
   const serviceId = String(body.serviceId || "").trim().toLowerCase();
   const operator = String(body.operator || "").trim().toLowerCase();
   const priceGhs = Number(body.priceGhs);
-  if (!countrySlug(countryCode)) throw new Error("Choose a supported country.");
+  if (!/^[A-Z]{2}$/.test(countryCode) || AFRICAN_COUNTRY_CODES.has(countryCode)) throw new Error("Choose a supported non-African country.");
   if (!SERVICES.includes(serviceId)) throw new Error("Choose a supported service.");
   if (!/^[a-z0-9_-]{1,40}$/.test(operator) || operator === "any") throw new Error("Choose a valid operator.");
   if (!Number.isFinite(priceGhs) || priceGhs <= 0 || priceGhs > 100000 || Math.round(priceGhs * 100) !== priceGhs * 100) {
@@ -768,8 +791,8 @@ async function fiveSim(env, path) {
 }
 
 async function getQuotes(countryCode, env) {
-  const country = countrySlug(countryCode);
-  if (!country) throw new Error("Unsupported country.");
+  const country = await getFiveSimCountrySlug(countryCode);
+  if (!country) throw new Error("This country is not currently supported by 5SIM.");
 
   const response = await fetch(
     `${API}/guest/prices?country=${encodeURIComponent(country)}`
@@ -804,7 +827,7 @@ async function getQuotes(countryCode, env) {
       if (!operator) continue;
 
       const priceGhs = service === "whatsapp"
-        ? round2(entry.cost * rate + 130)
+        ? round2(entry.cost * rate + 100)
         : round2(entry.cost * rate * 3);
 
       const manualPrice = overrideMap.get(service + "|" + operator);
@@ -1140,7 +1163,7 @@ async function createVirtualNumber(request, env) {
   const countryCode = String(body.countryCode || "").toUpperCase();
   const service = String(body.serviceId || "").toLowerCase();
   const operator = String(body.operator || "").toLowerCase();
-  const country = countrySlug(countryCode);
+  const country = await getFiveSimCountrySlug(countryCode);
   const expectedPriceGhs = Number(body.expectedPriceGhs);
 
   if (
@@ -1640,6 +1663,10 @@ export default {
           paystackConfigured: Boolean(env.PAYSTACK_SECRET_KEY),
           exchangeRate: Number(env.USD_TO_GHS_RATE || 0),
         });
+      }
+
+      if (url.pathname === "/api/5sim/countries" && request.method === "GET") {
+        return json({ countries: await getFiveSimCountries() });
       }
 
       if (url.pathname === "/api/5sim/prices" && request.method === "GET") {
