@@ -28,6 +28,9 @@ jobs:
       - name: Check service worker JavaScript syntax
         run: node --check public/sw.js
 
+      - name: Run QuickMax order and security contract tests
+        run: node --test tests/quickmax-contract.test.mjs
+
       - name: Validate PWA manifest JSON
         run: node -e "JSON.parse(require('fs').readFileSync('public/manifest.webmanifest', 'utf8')); console.log('PWA manifest is valid JSON')"
 
