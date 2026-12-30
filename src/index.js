@@ -804,7 +804,7 @@ async function getQuotes(countryCode, env) {
       if (!operator) continue;
 
       const priceGhs = service === "whatsapp"
-        ? round2(entry.cost * rate + 100)
+        ? round2(entry.cost * rate + 130)
         : round2(entry.cost * rate * 3);
 
       const manualPrice = overrideMap.get(service + "|" + operator);
