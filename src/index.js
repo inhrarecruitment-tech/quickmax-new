@@ -125,7 +125,7 @@ function getPriceEntries(data, country, service) {
         Number.isFinite(cost) &&
         cost > 0 &&
         Number.isFinite(count) &&
-        count > 0
+        count >= 0
       ) {
         found.push({ cost, count, path });
       }
@@ -840,21 +840,31 @@ async function getQuotes(countryCode, env) {
       const manualPrice = overrideMap.get(service + "|" + operator);
       const finalPriceGhs = Number.isFinite(manualPrice) && manualPrice > 0 ? round2(manualPrice) : priceGhs;
       const existing = operatorMap.get(operator);
-      if (!existing || entry.cost < existing.supplierCostUsd) {
+      if (!existing) {
         operatorMap.set(operator, {
           operator,
           supplierCostUsd: entry.cost,
           priceGhs: finalPriceGhs,
           availableCount: entry.count,
         });
-      } else if (existing) {
+      } else {
+        // Keep every supplier row for this operator in the stock total,
+        // while retaining the lowest supplier price for the customer quote.
         existing.availableCount += entry.count;
+        if (entry.cost < existing.supplierCostUsd) {
+          existing.supplierCostUsd = entry.cost;
+          existing.priceGhs = finalPriceGhs;
+        }
       }
     }
 
     const operators = Array.from(operatorMap.values())
-      .filter((item) => item.availableCount > 0 && item.operator !== "any")
-      .sort((a, b) => a.priceGhs - b.priceGhs);
+      .filter((item) => item.operator !== "any")
+      .sort((a, b) => {
+        // In-stock options first, then lowest customer price.
+        if ((a.availableCount > 0) !== (b.availableCount > 0)) return a.availableCount > 0 ? -1 : 1;
+        return a.priceGhs - b.priceGhs;
+      });
 
     if (!operators.length) continue;
 
