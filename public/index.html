@@ -21,7 +21,6 @@
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <style>
     body {
       font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -546,10 +545,12 @@
       const [selService, setSelService] = useState('');
       const [selOperator, setSelOperator] = useState('');
       const [orderFilter, setOrderFilter] = useState('all');
+      const [orderSearch, setOrderSearch] = useState('');
+      const visibleOrders = orders.filter((o) => { const status = String(o.status || '').toLowerCase(); const refunded = !!o.refunded_at || status === 'refunded'; const cancelled = status.includes('cancel'); const failed = status === 'failed' || status === 'error'; const awaiting = !o.sms_code && !refunded && !cancelled && !failed && ['pending','processing','completed'].includes(status); const matchesStatus = orderFilter === 'all' || (orderFilter === 'awaiting' ? awaiting : orderFilter === 'completed' ? !!o.sms_code : orderFilter === 'refunded' ? refunded : orderFilter === 'cancelled' ? cancelled : orderFilter === 'failed' ? failed : false); const q = orderSearch.trim().toLowerCase(); const searchable = [o.reference,o.id,o.phone_number,o.country_name,o.country_code,o.country,o.service_name,o.service,o.sms_code].filter(Boolean).join(' ').toLowerCase(); return matchesStatus && (!q || searchable.includes(q)); }).sort((a, b) => (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0));
       const [busyId, setBusyId] = useState(null);
       const [orderClock, setOrderClock] = useState(Date.now());
       const [activeOrder, setActiveOrder] = useState(null);
-      useEffect(() => { const timer = setInterval(() => setOrderClock(Date.now()), 1000); return () => clearInterval(timer); }, []);
+      useEffect(() => { if (page !== 'orders' && page !== 'order-waiting') return; setOrderClock(Date.now()); const timer = setInterval(() => setOrderClock(Date.now()), 1000); return () => clearInterval(timer); }, [page]);
       useEffect(() => {
         if (page !== 'order-waiting' || !activeOrder?.id || !accessToken) return;
         let stopped = false;
@@ -582,6 +583,7 @@
       const [momoError, setMomoError] = useState('');
       const [momoMessage, setMomoMessage] = useState('');
       const [momoRequests, setMomoRequests] = useState([]);
+      const [momoListLoading, setMomoListLoading] = useState(false);
       const [expandedMomoRequestId, setExpandedMomoRequestId] = useState('');
       const [adminMomoRequests, setAdminMomoRequests] = useState([]);
       const [knownAdminMomoIds, setKnownAdminMomoIds] = useState(null);
@@ -679,9 +681,12 @@
       };
 
       const loadMyMomoDeposits = async () => {
-        if (!accessToken) return;
+        if (!accessToken || momoListLoading) return;
+        setMomoListLoading(true);
+        setMomoError('');
         try { const result = await workerFetch('/api/deposits/momo', accessToken); setMomoRequests(result.requests || []); }
         catch (e) { setMomoError(e.message || 'Unable to load MoMo requests.'); }
+        finally { setMomoListLoading(false); }
       };
       const chooseMomoReceipt = (file) => {
         if (momoReceiptPreview) URL.revokeObjectURL(momoReceiptPreview);
@@ -759,7 +764,9 @@
         setKnownAdminMomoIds(currentIds);
       }, [adminMomoRequests, page]);
       const submitMomoReceipt = async (e, requestId = '', requestAmountOverride = null, networkOverride = '') => {
-        e.preventDefault(); setMomoError(''); setMomoMessage('');
+        e.preventDefault();
+        if (momoBusy) return;
+        setMomoError(''); setMomoMessage('');
         if (!momoReceipt) { setMomoError('Choose your MoMo payment screenshot first.'); return; }
         const requestAmount = Number(requestAmountOverride ?? momoAmount), sentAmount = Number(momoClaimedAmount);
         if (!Number.isFinite(requestAmount) || requestAmount < 5 || !Number.isFinite(sentAmount) || sentAmount <= 0) { setMomoError('Enter a valid deposit amount and amount sent.'); return; }
@@ -774,9 +781,10 @@
       };
       const scanMomoReceipt = async (payment) => {
         if (!payment?.screenshot_url) { notify('Receipt image is unavailable.'); return; }
-        if (!window.Tesseract?.recognize) { notify('Receipt scanner is still loading. Refresh the page and try again.'); return; }
         setAdminOcrBusy(payment.id);
         try {
+          if (!window.Tesseract?.recognize) await new Promise((resolve, reject) => { const existing = document.querySelector('script[data-quickmax-ocr]'); if (existing) { existing.addEventListener('load', resolve, { once: true }); existing.addEventListener('error', () => reject(new Error('Receipt scanner could not load. Check your connection and try again.')), { once: true }); return; } const script = document.createElement('script'); script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; script.async = true; script.dataset.quickmaxOcr = 'true'; script.onload = resolve; script.onerror = () => reject(new Error('Receipt scanner could not load. Check your connection and try again.')); document.head.appendChild(script); });
+          if (!window.Tesseract?.recognize) throw new Error('Receipt scanner is unavailable. Please try again.');
           const result = await window.Tesseract.recognize(payment.screenshot_url, 'eng');
           const rawText = String(result?.data?.text || '').trim();
           const compact = rawText.replace(/\s+/g, ' ');
@@ -857,7 +865,13 @@
           return;
         }
         setAdminLoading(true); setAdminError('');
-        try { setAdminData(await workerFetch('/api/admin/overview', accessToken)); await loadAdminMomoDeposits(); await loadMessageHistory(); }
+        try {
+          const overviewPromise = workerFetch('/api/admin/overview', accessToken);
+          const momoPromise = loadAdminMomoDeposits();
+          const messagesPromise = loadMessageHistory();
+          const [overview] = await Promise.all([overviewPromise, momoPromise, messagesPromise]);
+          setAdminData(overview);
+        }
         catch (e) { setAdminError(e.message || 'Unable to load admin data.'); }
         finally { setAdminLoading(false); }
       };
@@ -1095,7 +1109,7 @@
 
       useEffect(() => {
         if (page === 'admin' && user && accessToken) { loadAdminData(); loadAdminPrices().catch((e) => setPriceMessage(e.message || "Unable to load saved prices.")); }
-        if (page !== 'marketplace' && page !== 'operators' && page !== 'order' && page !== 'admin') return;
+        if (page !== 'services' && page !== 'marketplace' && page !== 'operators' && page !== 'order' && page !== 'admin') return;
         if (!hasWorker) {
           setQuotes([]);
           setQuotesErr('Live 5SIM quotes require Cloudflare Worker configuration (WORKER_API_URL).');
@@ -1611,16 +1625,24 @@
                           <div className="relative flex-1"><input value={srvSearch} onChange={(e) => setSrvSearch(e.target.value)} placeholder="Find WhatsApp, Telegram, Google..." className="w-full px-4 py-3.5 rounded-xl bg-[#0A1428] border border-white/10 text-sm outline-none focus:border-[#1E6BFF]" /></div>
                           <select value={srvCat} onChange={(e) => setSrvCat(e.target.value)} className="px-4 py-3.5 rounded-xl bg-[#0A1428] border border-white/10 text-sm"><option value="All">All service types</option><option value="Messaging">Messaging</option><option value="Productivity">Productivity</option><option value="Fintech & Cloud">Fintech & Cloud</option><option value="Social">Social</option></select>
                         </div>
-                        <div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold text-lg">Popular services</h2><p className="text-xs text-slate-400 mt-1">Select one service to continue.</p></div><span className="text-xs text-slate-400">{filteredServices.length} services</span></div>
+                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3"><div><h2 className="font-extrabold text-lg">Available services</h2><p className="text-xs text-slate-400 mt-1">Live availability and starting prices for the selected country.</p></div><div className="flex items-center gap-2"><label className="text-[11px] text-slate-400">Price preview:</label><select value={selCountry} onChange={(e) => setSelCountry(e.target.value)} className="max-w-[190px] px-3 py-2.5 rounded-xl bg-[#0A1428] border border-white/10 text-xs"><option value="" disabled>Select country</option>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></div></div>
+                        {quotesErr && <div className="rounded-xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">{quotesErr}</div>}
                         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
-                          {filteredServices.map((s) => (
-                            <button key={s.id} onClick={() => { setSelService(s.id); setSelOperator(''); go('marketplace'); }} className={`group qm-glass-card rounded-2xl p-4 sm:p-5 text-left border transition-all hover:-translate-y-0.5 hover:border-[#3985FF] ${selService === s.id ? 'border-[#1E6BFF] bg-[#1E6BFF]/10' : 'border-white/10'}`}>
+                          {filteredServices.map((s) => {
+                            const live = quotes.find((q) => q.serviceId === s.id);
+                            const options = live?.operators || [];
+                            const count = options.reduce((sum, op) => sum + Number(op.availableCount || 0), 0);
+                            const lowest = options.reduce((min, op) => Math.min(min, Number(op.priceGhs)), Infinity);
+                            return <button key={s.id} onClick={() => { setSelService(s.id); setSelOperator(''); go('marketplace'); }} className={`group qm-glass-card rounded-2xl p-4 sm:p-5 text-left border transition-all hover:-translate-y-0.5 hover:border-[#3985FF] ${selService === s.id ? 'border-[#1E6BFF] bg-[#1E6BFF]/10' : 'border-white/10'}`}>
                               <div className="flex items-start justify-between gap-2"><ServiceLogo service={s} large /><span className="text-slate-500 group-hover:text-[#60A5FA] text-lg">↗</span></div>
                               <h3 className="font-extrabold text-sm sm:text-base mt-4 leading-snug">{s.name}</h3>
                               <p className="text-[11px] text-slate-400 mt-1">{s.cat}</p>
-                              <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between"><span className="text-[10px] text-slate-500">Virtual verification</span><span className="text-[11px] font-extrabold text-[#60A5FA]">Choose →</span></div>
-                            </button>
-                          ))}
+                              <div className="mt-4 pt-3 border-t border-white/10 space-y-1.5">
+                                {quotesLoading ? <p className="text-[10px] text-slate-400">Checking live stock…</p> : options.length ? <><div className="text-[10px] font-bold text-emerald-300">{count} number{count === 1 ? '' : 's'} available</div><div className="text-xs font-extrabold">From GH₵ {lowest.toFixed(2)}</div></> : <p className="text-[10px] text-slate-500">{quotesErr ? 'Availability unavailable' : 'No live stock for this country'}</p>}
+                                <div className="text-[11px] font-extrabold text-[#60A5FA]">View options →</div>
+                              </div>
+                            </button>;
+                          })}
                         </div>
                         {filteredServices.length === 0 && <div className="qm-glass-card rounded-2xl p-8 text-center text-sm text-slate-400">No services match your search. Try another name or category.</div>}
                       </div>
@@ -1660,8 +1682,8 @@
                         </div>
                         {quotesErr && <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200">{quotesErr}</div>}
                         {quotesLoading ? <div className="qm-glass-card rounded-2xl p-12 text-center"><div className="text-sm font-bold">Checking live operator availability…</div><p className="text-xs text-slate-400 mt-2">Retrieving current prices and stock for {currentCountry.name}.</p></div> : activeQuote?.operators?.length > 0 ? (
-                          <div className="space-y-4"><div className="flex items-end justify-between"><div><h2 className="font-extrabold text-lg">Available operators</h2><p className="text-xs text-slate-400 mt-1">Choose one operator to see its price and availability.</p></div><span className="text-xs text-slate-400">{activeQuote.operators.length} options</span></div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{activeQuote.operators.map((op) => <button key={op.operator} onClick={() => setSelOperator(op.operator)} className={`qm-glass-card rounded-2xl p-5 text-left border transition-all ${selOperator === op.operator ? 'border-[#1E6BFF] bg-[#1E6BFF]/15 ring-1 ring-[#1E6BFF]/40' : 'border-white/10 hover:border-white/25'}`}><div className="flex items-start justify-between gap-3"><div><div className="font-extrabold text-base capitalize">{op.operator.replace(/[-_]/g, ' ')}</div><div className="text-xs text-slate-400 mt-1">{op.availableCount} available numbers</div></div><span className={`w-6 h-6 rounded-full border flex items-center justify-center text-xs ${selOperator === op.operator ? 'bg-[#1E6BFF] border-[#1E6BFF]' : 'border-white/25'}`}>{selOperator === op.operator ? '✓' : ''}</span></div><div className="mt-5 pt-4 border-t border-white/10 flex items-end justify-between"><span className="text-xs text-slate-400">Total price</span><strong className="text-xl">GH₵ {Number(op.priceGhs).toFixed(2)}</strong></div></button>)}</div>
+                          <div className="space-y-4"><div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2"><div><h2 className="font-extrabold text-lg">Compare live operators</h2><p className="text-xs text-slate-400 mt-1">Prices and stock are supplied live. Options are shown from lowest price upwards.</p></div><span className="text-xs text-slate-400">{activeQuote.operators.length} available operator options</span></div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{[...activeQuote.operators].sort((a,b) => Number(a.priceGhs)-Number(b.priceGhs)).map((op,index) => <button key={op.operator} onClick={() => setSelOperator(op.operator)} className={`qm-glass-card rounded-2xl p-5 text-left border transition-all ${selOperator === op.operator ? 'border-[#1E6BFF] bg-[#1E6BFF]/15 ring-1 ring-[#1E6BFF]/40' : 'border-white/10 hover:border-white/25'}`}><div className="flex items-start justify-between gap-3"><div><div className="flex items-center gap-2 flex-wrap"><div className="font-extrabold text-base capitalize">{op.operator.replace(/[-_]/g, ' ')}</div>{index === 0 && <span className="rounded-md bg-emerald-500/15 text-emerald-300 px-2 py-1 text-[9px] font-extrabold uppercase">Lowest price</span>}</div><div className="text-xs text-emerald-300 mt-2">{Number(op.availableCount || 0)} numbers in stock</div></div><span className={`w-6 h-6 rounded-full border flex items-center justify-center text-xs shrink-0 ${selOperator === op.operator ? 'bg-[#1E6BFF] border-[#1E6BFF]' : 'border-white/25'}`}>{selOperator === op.operator ? '✓' : ''}</span></div><div className="mt-5 pt-4 border-t border-white/10 flex items-end justify-between"><div><span className="block text-xs text-slate-400">Customer price</span><span className="block text-[10px] text-slate-500 mt-1">Per number · GH₵</span></div><strong className="text-xl tabular-nums">GH₵ {Number(op.priceGhs).toFixed(2)}</strong></div></button>)}</div>
                             <div className="qm-glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><div className="text-xs text-slate-400">Your selection</div><div className="font-extrabold mt-1 capitalize">{activeOperatorQuote?.operator?.replace(/[-_]/g, ' ') || 'Select an operator'}</div><div className="text-xs text-slate-400 mt-1">{activeOperatorQuote ? `GH₵ ${Number(activeOperatorQuote.priceGhs).toFixed(2)} · ${activeOperatorQuote.availableCount} available` : 'Choose an operator above to continue.'}</div></div><button onClick={() => go('order')} disabled={!activeOperatorQuote} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] disabled:opacity-40 font-extrabold text-sm qm-electric-shadow">Continue to confirmation →</button></div>
                           </div>
                         ) : <div className="qm-glass-card rounded-2xl p-8 text-center"><div className="text-2xl mb-2">⌁</div><h2 className="font-extrabold">No operators available right now</h2><p className="text-sm text-slate-400 mt-2">{quotesErr || 'Try another country or check again later.'}</p><button onClick={() => go('marketplace')} className="mt-5 px-5 py-2.5 rounded-xl bg-white/10 text-sm font-bold">Choose another country</button></div>}
@@ -1671,21 +1693,32 @@
 
                   {page === 'order' && (
                     <CustomerGate user={user} authLoading={authLoading} go={go}>
-                      <div className="max-w-xl mx-auto px-4 py-8">
-                        <div className="qm-glass-card rounded-2xl p-6 space-y-5">
-                          <div className="flex justify-between items-center"><h1 className="text-xl font-extrabold">Confirm Virtual Number Order</h1><Flag code={currentCountry.code} /></div>
-                          <div className="p-4 rounded-xl bg-[#050811] border border-white/10 space-y-2 text-sm">
-                            <div className="flex justify-between"><span className="text-slate-400">Country</span><strong>{currentCountry.name} ({currentCountry.dial})</strong></div>
-                            <div className="flex justify-between"><span className="text-slate-400">Service</span><strong>{currentService.name}</strong></div>
-                            <div className="flex justify-between"><span className="text-slate-400">Operator</span><strong className="capitalize">{activeOperatorQuote?.operator || 'Unavailable'}</strong></div>
-                            <div className="flex justify-between"><span className="text-slate-400">Price</span><strong>GH₵ {Number(activeOperatorQuote?.priceGhs || 0).toFixed(2)}</strong></div>
-                            <div className="flex justify-between"><span className="text-slate-400">Wallet Balance</span><strong>GH₵ {balanceGhs.toFixed(2)}</strong></div>
+                      <div className="max-w-xl mx-auto px-4 py-8 space-y-4">
+                        <button onClick={() => go('operators')} className="text-xs font-bold text-[#60A5FA]">← Back to operator comparison</button>
+                        <div className="qm-navy-gradient rounded-2xl p-5 sm:p-6 border border-white/10">
+                          <div className="text-[10px] uppercase tracking-[.18em] font-extrabold text-[#60A5FA]">Final step · Order review</div>
+                          <h1 className="text-2xl font-extrabold mt-2">Confirm your number</h1>
+                          <p className="text-sm text-slate-300 mt-2">Review the live selection and wallet charge before placing your order.</p>
+                        </div>
+                        <div className="qm-glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+                          <div className="flex items-center gap-3"><Flag code={currentCountry.code} className="w-14 h-10 rounded-lg"/><div className="min-w-0"><div className="font-extrabold">{currentCountry.name}</div><div className="text-xs text-slate-400">{currentCountry.dial} · {currentService.name}</div></div><span className="ml-auto rounded-lg bg-emerald-500/10 text-emerald-300 px-2.5 py-1 text-[10px] font-extrabold">LIVE QUOTE</span></div>
+                          <div className="rounded-xl bg-[#050811] border border-white/10 p-4 space-y-3 text-sm">
+                            <div className="flex justify-between gap-3"><span className="text-slate-400">Service</span><strong className="text-right">{currentService.name}</strong></div>
+                            <div className="flex justify-between gap-3"><span className="text-slate-400">Operator</span><strong className="capitalize text-right">{activeOperatorQuote?.operator?.replace(/[-_]/g, ' ') || 'Unavailable'}</strong></div>
+                            <div className="flex justify-between gap-3"><span className="text-slate-400">Live stock</span><strong>{activeOperatorQuote ? Number(activeOperatorQuote.availableCount || 0) + ' available' : 'Not available'}</strong></div>
+                            <div className="border-t border-white/10 pt-3 flex justify-between gap-3"><span className="text-slate-300 font-bold">Order total</span><strong className="text-xl text-white">GH₵ {Number(activeOperatorQuote?.priceGhs || 0).toFixed(2)}</strong></div>
+                            <div className="flex justify-between gap-3"><span className="text-slate-400">Wallet balance</span><strong>GH₵ {balanceGhs.toFixed(2)}</strong></div>
+                            <div className="flex justify-between gap-3"><span className="text-slate-400">Balance after order</span><strong className={balanceGhs >= Number(activeOperatorQuote?.priceGhs || 0) ? 'text-emerald-300' : 'text-rose-300'}>GH₵ {Math.max(0,balanceGhs-Number(activeOperatorQuote?.priceGhs || 0)).toFixed(2)}</strong></div>
                           </div>
+                          {activeOperatorQuote && balanceGhs < Number(activeOperatorQuote.priceGhs || 0) && <div className="rounded-xl border border-amber-400/25 bg-amber-500/10 p-4"><div className="text-sm font-extrabold text-amber-200">Insufficient wallet balance</div><p className="text-xs text-amber-100/80 mt-1">Add funds to your QuickMax wallet before placing this order.</p><button onClick={() => go('wallet')} className="mt-3 px-4 py-2 rounded-lg bg-amber-300 text-[#111827] text-xs font-extrabold">Open wallet</button></div>}
+                          {!activeOperatorQuote && <div className="rounded-xl border border-rose-400/20 bg-rose-500/10 p-4 text-xs text-rose-200">This quote is no longer available. Return to operator comparison and select an available option.</div>}
+                          <div className="rounded-xl bg-blue-500/5 border border-blue-400/15 p-3 text-xs text-slate-300">By placing this order, you authorize QuickMax to deduct the displayed amount from your wallet. Your number and SMS code will appear on the order tracking page when supplied.</div>
                           <button
                             onClick={async () => {
+                              if (!activeOperatorQuote || busyId === 'checkout') return;
                               setBusyId('checkout');
                               try {
-                                const res = await workerFetch('/api/orders/virtual-number', accessToken, { method: 'POST', body: JSON.stringify({ countryCode: currentCountry.code, serviceId: currentService.id, operator: activeOperatorQuote?.operator, expectedPriceGhs: activeOperatorQuote?.priceGhs }) });
+                                const res = await workerFetch('/api/orders/virtual-number', accessToken, { method: 'POST', body: JSON.stringify({ countryCode: currentCountry.code, serviceId: currentService.id, operator: activeOperatorQuote.operator, expectedPriceGhs: activeOperatorQuote.priceGhs }) });
                                 setActiveOrder(res.order);
                                 setOrders(previous => [res.order, ...previous.filter(item => item.id !== res.order.id)]);
                                 go('order-waiting');
@@ -1693,11 +1726,12 @@
                                 notify(`Order ${res.order.reference} created. Waiting for SMS.`);
                               } catch (e) { notify(e.message || 'Unable to place order.'); } finally { setBusyId(null); }
                             }}
-                            disabled={busyId === 'checkout' || !activeOperatorQuote}
-                            className="w-full py-3.5 rounded-xl bg-[#1E6BFF] disabled:opacity-40 text-white font-bold text-sm qm-electric-shadow"
+                            disabled={busyId === 'checkout' || !activeOperatorQuote || balanceGhs < Number(activeOperatorQuote?.priceGhs || 0)}
+                            className="w-full py-3.5 rounded-xl bg-[#1E6BFF] disabled:opacity-40 text-white font-extrabold text-sm qm-electric-shadow"
                           >
-                            {busyId === 'checkout' ? 'Submitting...' : 'Place Order'}
+                            {busyId === 'checkout' ? 'Placing order…' : 'Confirm & place order'}
                           </button>
+                          <p className="text-center text-[10px] text-slate-500">Your wallet is charged only when the order request is accepted by QuickMax.</p>
                         </div>
                       </div>
                     </CustomerGate>
@@ -1711,6 +1745,8 @@
                         const awaiting = !order.sms_code && ['pending','processing','completed'].includes(order.status);
                         const age = Math.max(0, orderClock - new Date(order.created_at || Date.now()).getTime());
                         const remaining = Math.max(0, Math.ceil((90000 - age) / 1000));
+                        const timeoutRemaining = Math.max(0, Math.ceil((600000 - age) / 1000));
+                        const timeoutLabel = String(Math.floor(timeoutRemaining / 60)).padStart(2, '0') + ':' + String(timeoutRemaining % 60).padStart(2, '0');
                         const isWhatsApp = String(order.service_name || order.service || '').toLowerCase().includes('whatsapp');
                         return <div className="max-w-2xl mx-auto px-4 py-7 sm:py-10 space-y-5">
                           <section className="qm-page-hero qm-hero-orders rounded-3xl p-6 sm:p-8 text-center space-y-3">
@@ -1724,9 +1760,9 @@
                             <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-3"><Flag code={order.country_code || 'GB'} className="w-12 h-8 rounded-md"/><div><div className="font-extrabold">{order.country_name || order.country_code || order.country || 'Country'} · {order.service_name || order.service || 'Virtual Number'}</div><div className="text-[10px] text-slate-500">Order {order.reference || order.id}</div></div></div><div className="text-right"><div className="text-[10px] text-slate-500">Paid</div><div className="font-extrabold">GH₵ {Number(order.amount || 0).toFixed(2)}</div></div></div>
                             <div className="rounded-xl bg-[#071020] border border-white/10 p-4"><div className="text-[10px] uppercase tracking-wider text-slate-400">Your virtual number</div><div className="flex items-center justify-between gap-2 mt-2"><span className="font-mono text-xl font-extrabold break-all">{order.phone_number || 'Preparing your number…'}</span>{order.phone_number && <button onClick={() => copyOrderValue(order.phone_number,'Number')} className="px-3 py-2 rounded-lg bg-blue-500/15 text-blue-200 text-xs font-bold">Copy</button>}</div></div>
                             <div className={`rounded-xl border p-4 ${order.sms_code ? 'border-emerald-400/25 bg-emerald-500/10' : 'border-blue-400/20 bg-blue-500/5'}`}><div className="text-[10px] uppercase tracking-wider text-slate-400">Verification code</div>{order.sms_code ? <div className="flex items-center justify-between gap-3 mt-2"><span className="font-mono text-3xl font-extrabold tracking-widest text-emerald-300">{order.sms_code}</span><button onClick={() => copyOrderValue(order.sms_code,'Verification code')} className="px-4 py-3 rounded-xl bg-emerald-500/15 text-emerald-200 text-xs font-extrabold">Copy code</button></div> : <p className="text-sm text-slate-300 mt-2">Your SMS code will appear here automatically as soon as it arrives.</p>}</div>
-                            {awaiting && <div className="rounded-xl bg-[#071020] border border-white/10 p-4 space-y-2"><div className="flex items-center justify-between text-xs"><span className="font-bold text-slate-200">Automatic order timeout</span><span className="font-mono text-blue-200">10:00</span></div><p className="text-[11px] text-slate-400">If no SMS arrives, QuickMax checks the supplier and automatically cancels and refunds eligible orders after 10 minutes.</p>{isWhatsApp && <p className="text-[11px] text-slate-400">After receiving your code, complete verification in WhatsApp. You can then enable two-step verification.</p>}</div>}
+                            {awaiting && <div className="rounded-xl bg-[#071020] border border-white/10 p-4 space-y-2"><div className="flex items-center justify-between text-xs"><span className="font-bold text-slate-200">Automatic order timeout</span><span className="font-mono text-blue-200">{timeoutLabel}</span></div><p className="text-[11px] text-slate-400">{timeoutRemaining > 0 ? 'Time remaining before the 10-minute automatic refund check. QuickMax performs a final supplier check first.' : 'The 10-minute limit has passed. QuickMax is checking the supplier before processing any eligible automatic refund.'}</p>{isWhatsApp && <p className="text-[11px] text-slate-400">After receiving your code, complete verification in WhatsApp. You can then enable two-step verification.</p>}</div>}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><button disabled={busyId === order.id || !awaiting} onClick={async () => { setBusyId(order.id); try { const result = await workerFetch(`/api/orders/${encodeURIComponent(order.id)}`,accessToken); if(result.order){setActiveOrder(result.order);setOrders(previous=>previous.map(item=>item.id===result.order.id?result.order:item));} notify(result.order?.sms_code?'SMS code received!':'Order checked. Still waiting for SMS.'); } catch(e){notify(e.message || 'Unable to refresh SMS.');} finally{setBusyId(null);} }} className="rounded-xl bg-[#1E6BFF] py-3.5 text-sm font-extrabold disabled:opacity-50">{busyId===order.id?'Checking…':'↻ Check for SMS'}</button>
-                            {awaiting && <button disabled={busyId===order.id || remaining>0} onClick={async()=>{if(!window.confirm('Cancel this order? QuickMax will credit your wallet immediately, then request cancellation from 5SIM.'))return;setBusyId(order.id);try{const result=await workerFetch(`/api/orders/${encodeURIComponent(order.id)}/cancel`,accessToken,{method:'POST'});const refreshed=await workerFetch(`/api/orders/${encodeURIComponent(order.id)}`,accessToken).catch(()=>null);if(refreshed?.order)setActiveOrder(refreshed.order);await loadCustomerData(user.id,accessToken);notify(result.message||'Refund credited to your wallet.');}catch(e){await loadCustomerData(user.id,accessToken).catch(()=>{});notify(e.message||'Unable to process refund.');}finally{setBusyId(null);}}} className="rounded-xl border border-amber-300/30 bg-amber-400/10 py-3.5 text-sm font-extrabold text-amber-200 disabled:opacity-50">{busyId===order.id?'Processing…':remaining>0?`Cancel available in ${remaining}s`:'Cancel & get instant refund'}</button>}</div>
+                            {awaiting && <button disabled={busyId===order.id || remaining>0 || !order.supplier_reference || !!order.refunded_at} onClick={async()=>{if(!window.confirm('Cancel this order? QuickMax will credit your wallet immediately, then request cancellation from 5SIM.'))return;setBusyId(order.id);try{const result=await workerFetch(`/api/orders/${encodeURIComponent(order.id)}/cancel`,accessToken,{method:'POST'});const refreshed=await workerFetch(`/api/orders/${encodeURIComponent(order.id)}`,accessToken).catch(()=>null);if(refreshed?.order)setActiveOrder(refreshed.order);await loadCustomerData(user.id,accessToken);notify(result.message||'Refund credited to your wallet.');}catch(e){await loadCustomerData(user.id,accessToken).catch(()=>{});notify(e.message||'Unable to process refund.');}finally{setBusyId(null);}}} className="rounded-xl border border-amber-300/30 bg-amber-400/10 py-3.5 text-sm font-extrabold text-amber-200 disabled:opacity-50">{busyId===order.id?'Processing…':remaining>0?`Cancel available in ${remaining}s`:'Cancel & get instant refund'}</button>}</div>
                             <div className="flex flex-wrap justify-center gap-3 pt-1"><button onClick={()=>go('orders')} className="text-xs font-bold text-blue-300">View all my orders →</button><button onClick={()=>go('services')} className="text-xs font-bold text-slate-400">Order another number</button></div>
                           </section>
                         </div>;
@@ -1744,30 +1780,31 @@
                           </div>
                           <div className="grid grid-cols-3 gap-2 mt-5">
                             <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Total</div><div className="text-xl font-extrabold mt-1">{orders.length}</div></div>
-                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Awaiting code</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => !o.sms_code && ['pending','processing','completed'].includes(o.status)).length}</div></div>
+                            <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Awaiting code</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => { const s=String(o.status||'').toLowerCase(); return !o.sms_code && !o.refunded_at && !s.includes('cancel') && !['failed','error','refunded'].includes(s) && ['pending','processing','completed'].includes(s); }).length}</div></div>
                             <div className="rounded-xl bg-white/5 border border-white/10 p-3"><div className="text-[10px] text-slate-400">Completed</div><div className="text-xl font-extrabold mt-1">{orders.filter(o => !!o.sms_code).length}</div></div>
                           </div>
                         </section>
-                        <div className="flex flex-wrap gap-2">{['all', 'pending', 'processing', 'completed', 'failed', 'cancelled'].map((t) => <button key={t} onClick={() => setOrderFilter(t)} className={`px-3.5 py-2.5 rounded-xl text-xs font-bold capitalize transition ${orderFilter === t ? 'bg-[#1E6BFF] text-white shadow-lg shadow-blue-900/30' : 'bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10'}`}>{t}</button>)}</div>
-                        {orders.filter((o) => orderFilter === 'all' || (orderFilter === 'completed' ? !!o.sms_code : o.status === orderFilter)).length === 0 ? (
-                          <div className="qm-glass-card rounded-2xl p-12 text-center"><div className="mx-auto mb-3 w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-300 grid place-items-center"><Icon name="inbox" className="w-6 h-6"/></div><div className="font-bold">No orders to display</div><p className="text-xs text-slate-400 mt-2">Your virtual number orders will appear here.</p><button onClick={() => go('services')} className="mt-4 px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold">Explore Virtual Numbers</button></div>
+                        <div className="flex gap-2"><div className="relative flex-1 min-w-0"><Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500"/><input value={orderSearch} onChange={(e) => setOrderSearch(e.target.value)} placeholder="Search by service, country, number or order ID…" className="w-full rounded-xl border border-white/10 bg-[#071020] pl-10 pr-4 py-3 text-sm text-white placeholder:text-slate-500 outline-none focus:border-blue-400"/></div>{(orderSearch || orderFilter !== 'all') && <button onClick={() => { setOrderSearch(''); setOrderFilter('all'); }} className="shrink-0 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-xs font-bold text-slate-200 hover:bg-white/10">Clear</button>}</div>
+                        <div className="flex flex-wrap gap-2">{[{id:'all',label:'All orders'},{id:'awaiting',label:'Awaiting SMS'},{id:'completed',label:'Completed'},{id:'refunded',label:'Refunded'},{id:'cancelled',label:'Cancelled'},{id:'failed',label:'Failed'}].map((t) => <button key={t.id} onClick={() => setOrderFilter(t.id)} className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${orderFilter === t.id ? 'bg-[#1E6BFF] text-white shadow-lg shadow-blue-900/30' : 'bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10'}`}>{t.label}</button>)}</div>
+                        {visibleOrders.length === 0 ? (
+                          <div className="qm-glass-card rounded-2xl p-12 text-center"><div className="mx-auto mb-3 w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-300 grid place-items-center"><Icon name="inbox" className="w-6 h-6"/></div><div className="font-bold">{orderSearch || orderFilter !== 'all' ? 'No matching orders' : 'No orders to display'}</div><p className="text-xs text-slate-400 mt-2">{orderSearch || orderFilter !== 'all' ? 'Try a different search or clear the filters to see your orders.' : 'Your virtual number orders will appear here.'}</p>{orderSearch || orderFilter !== 'all' ? <button onClick={() => { setOrderSearch(''); setOrderFilter('all'); }} className="mt-4 px-4 py-2.5 rounded-xl border border-white/10 bg-white/5 text-xs font-bold">Clear search and filters</button> : <button onClick={() => go('services')} className="mt-4 px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold">Explore Virtual Numbers</button>}</div>
                         ) : (
                           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                            {orders.filter((o) => orderFilter === 'all' || (orderFilter === 'completed' ? !!o.sms_code : o.status === orderFilter)).map((o) => {
-                              const awaiting = !o.sms_code && ['pending','processing','completed'].includes(o.status);
+                            {visibleOrders.map((o) => {
+                              const orderStatus = String(o.status || '').toLowerCase(); const refunded = !!o.refunded_at || orderStatus === 'refunded'; const cancelled = orderStatus.includes('cancel'); const failed = orderStatus === 'failed' || orderStatus === 'error'; const awaiting = !o.sms_code && !refunded && !cancelled && !failed && ['pending','processing','completed'].includes(orderStatus); const statusLabel = o.sms_code ? 'Completed' : refunded ? 'Refunded' : cancelled ? 'Cancelled' : failed ? 'Failed' : awaiting ? 'Awaiting SMS code' : String(o.status || 'Updated').replaceAll('_',' ');
                               const isWhatsApp = String(o.service_name || o.service || '').toLowerCase().includes('whatsapp');
                               return (
                                 <article key={o.id} className="qm-order-card rounded-2xl p-4 sm:p-5 space-y-4">
                                   <div className="flex items-start justify-between gap-3">
-                                    <div className="flex items-center gap-3 min-w-0"><Flag code={o.country_code || 'GB'} /><div className="min-w-0"><div className="font-extrabold text-sm">{o.country_name || o.country_code || o.country || 'Country'} · {o.service_name || o.service || 'Virtual Number'}</div><div className="text-[10px] text-slate-500 font-mono mt-1 break-all">{o.reference || o.id}</div></div></div>
-                                    <span className={`shrink-0 px-2.5 py-1.5 rounded-full text-[10px] font-extrabold uppercase ${o.sms_code ? 'bg-emerald-500/15 text-emerald-300' : awaiting ? 'bg-amber-500/15 text-amber-200' : 'bg-white/10 text-slate-300'}`}>{o.sms_code ? 'Completed' : awaiting ? 'Awaiting SMS code' : o.status}</span>
+                                    <div className="flex items-center gap-3 min-w-0"><Flag code={o.country_code || 'GB'} /><div className="min-w-0"><div className="font-extrabold text-sm">{o.country_name || o.country_code || o.country || 'Country'} · {o.service_name || o.service || 'Virtual Number'}</div><div className="flex items-center gap-2 mt-1 min-w-0"><span className="text-[10px] text-slate-500 font-mono break-all">{o.reference || o.id}</span><button type="button" onClick={() => copyOrderValue(o.reference || o.id, 'Order reference')} className="shrink-0 rounded-md bg-white/5 border border-white/10 px-2 py-1 text-[9px] font-bold text-slate-300 hover:bg-white/10" aria-label="Copy order reference"><Icon name="copy" className="w-3 h-3 inline mr-1"/>Copy ID</button></div></div></div>
+                                    <span className={`shrink-0 px-2.5 py-1.5 rounded-full text-[10px] font-extrabold uppercase ${o.sms_code ? 'bg-emerald-500/15 text-emerald-300' : refunded ? 'bg-violet-500/15 text-violet-200' : cancelled || failed ? 'bg-rose-500/15 text-rose-200' : awaiting ? 'bg-amber-500/15 text-amber-200' : 'bg-white/10 text-slate-300'}`}>{statusLabel}</span>
                                   </div>
                                   <div className="rounded-xl bg-[#071020]/80 border border-white/10 p-3 space-y-3">
                                     <div><div className="text-[10px] text-slate-400 uppercase tracking-wider">Your virtual number</div><div className="flex items-center justify-between gap-2 mt-1"><span className="font-mono text-base sm:text-lg font-bold break-all">{o.phone_number || 'Number pending supplier confirmation'}</span>{o.phone_number && <button onClick={() => copyOrderValue(o.phone_number, 'Number')} className="shrink-0 px-3 py-2 rounded-lg bg-blue-500/15 text-blue-200 text-[11px] font-bold"><Icon name="copy" className="w-3.5 h-3.5 inline mr-1"/>Copy</button>}</div></div>
                                     <div className="border-t border-white/10 pt-3"><div className="text-[10px] text-slate-400 uppercase tracking-wider">SMS verification code</div>{o.sms_code ? <div className="flex items-center justify-between gap-2 mt-1"><span className="font-mono text-2xl font-extrabold tracking-widest text-emerald-300">{o.sms_code}</span><button onClick={() => copyOrderValue(o.sms_code, 'Verification code')} className="px-3 py-2 rounded-lg bg-emerald-500/15 text-emerald-200 text-[11px] font-bold"><Icon name="copy" className="w-3.5 h-3.5 inline mr-1"/>Copy code</button></div> : <p className="text-xs text-slate-300 mt-1">{awaiting ? 'Your code will appear here as soon as the supplier delivers the SMS.' : 'No verification code was received for this order.'}</p>}</div>
                                   </div>
                                   {awaiting && <div className="rounded-xl border border-blue-400/15 bg-blue-500/5 p-3 space-y-2"><div className="flex items-center gap-2 text-xs font-bold text-blue-200"><Icon name="info" className="w-4 h-4"/>How to complete verification</div><p className="text-[11px] text-slate-300">Enter the number in {o.service_name || o.service || 'your selected service'}, request an SMS, then return here and refresh this order.</p>{isWhatsApp && <p className="text-[11px] text-slate-300">After registration, you can enable WhatsApp two-step verification and add your email address for extra protection.</p>}</div>}
-                                  <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3"><div><div className="text-sm font-extrabold">GH₵ {Number(o.amount || 0).toFixed(2)}</div><div className="text-[10px] text-slate-500 mt-1">{o.created_at ? new Date(o.created_at).toLocaleString() : ''}</div></div><div className="flex flex-wrap justify-end gap-2">{awaiting && <><button disabled={busyId === o.id} onClick={async () => { setBusyId(o.id); try { await workerFetch(`/api/orders/${encodeURIComponent(o.id)}`, accessToken); await loadCustomerData(user.id, accessToken); notify('Order status refreshed.'); } catch (e) { notify(e.message || 'Unable to refresh SMS.'); } finally { setBusyId(null); } }} className="px-3 py-2 rounded-lg bg-[#1E6BFF] text-white text-[11px] font-bold disabled:opacity-50">{busyId === o.id ? 'Checking…' : 'Refresh SMS'}</button>{(() => { const age = Math.max(0, orderClock - new Date(o.created_at || orderClock).getTime()); const remaining = Math.max(0, Math.ceil((90000 - age) / 1000)); return <button disabled={busyId === o.id || remaining > 0} title={remaining > 0 ? `Cancellation available in ${remaining} seconds` : "Cancel this order and receive an immediate wallet refund"} onClick={async () => { if (!window.confirm('Cancel this order? QuickMax will credit your wallet immediately, then request cancellation from 5SIM.')) return; setBusyId(o.id); try { const result = await workerFetch(`/api/orders/${encodeURIComponent(o.id)}/cancel`, accessToken, { method: 'POST' }); await loadCustomerData(user.id, accessToken); notify(result.message || 'Refund credited to your wallet.'); } catch (e) { await loadCustomerData(user.id, accessToken).catch(() => {}); notify(e.message || 'Unable to process the refund.'); } finally { setBusyId(null); } }} className="px-3 py-2 rounded-lg border border-amber-300/30 bg-amber-400/10 text-amber-200 text-[11px] font-extrabold disabled:opacity-50">{busyId === o.id ? 'Crediting refund…' : remaining > 0 ? `Cancel available in ${remaining}s` : 'Cancel & get instant refund'}</button>; })()}</>}</div></div>
+                                  <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3"><div><div className="text-sm font-extrabold">GH₵ {Number(o.amount || 0).toFixed(2)}</div><div className="text-[10px] text-slate-500 mt-1">{o.created_at ? new Date(o.created_at).toLocaleString() : ''}</div></div><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => { setActiveOrder(o); go('order-waiting'); }} className="px-3 py-2 rounded-lg border border-blue-400/25 bg-blue-500/10 text-blue-200 text-[11px] font-extrabold">Open tracking</button>{awaiting && <><button disabled={busyId === o.id} onClick={async () => { setBusyId(o.id); try { await workerFetch(`/api/orders/${encodeURIComponent(o.id)}`, accessToken); await loadCustomerData(user.id, accessToken); notify('Order status refreshed.'); } catch (e) { notify(e.message || 'Unable to refresh SMS.'); } finally { setBusyId(null); } }} className="px-3 py-2 rounded-lg bg-[#1E6BFF] text-white text-[11px] font-bold disabled:opacity-50">{busyId === o.id ? 'Checking…' : 'Refresh SMS'}</button>{(() => { const age = Math.max(0, orderClock - new Date(o.created_at || orderClock).getTime()); const remaining = Math.max(0, Math.ceil((90000 - age) / 1000)); return <button disabled={busyId === o.id || remaining > 0} title={remaining > 0 ? `Cancellation available in ${remaining} seconds` : "Cancel this order and receive an immediate wallet refund"} onClick={async () => { if (!window.confirm('Cancel this order? QuickMax will credit your wallet immediately, then request cancellation from 5SIM.')) return; setBusyId(o.id); try { const result = await workerFetch(`/api/orders/${encodeURIComponent(o.id)}/cancel`, accessToken, { method: 'POST' }); await loadCustomerData(user.id, accessToken); notify(result.message || 'Refund credited to your wallet.'); } catch (e) { await loadCustomerData(user.id, accessToken).catch(() => {}); notify(e.message || 'Unable to process the refund.'); } finally { setBusyId(null); } }} className="px-3 py-2 rounded-lg border border-amber-300/30 bg-amber-400/10 text-amber-200 text-[11px] font-extrabold disabled:opacity-50">{busyId === o.id ? 'Crediting refund…' : remaining > 0 ? `Cancel available in ${remaining}s` : 'Cancel & get instant refund'}</button>; })()}</>}</div></div>
                                 </article>
                               );
                             })}
@@ -1832,7 +1869,7 @@
                         </div>
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                           <section className="lg:col-span-7 qm-glass-card rounded-2xl p-4 sm:p-5 space-y-3">
-                            <div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold text-base">Deposit activity</h2><p className="text-[11px] text-slate-400">{momoRequests.length} request{momoRequests.length===1?'':'s'} · Tap a deposit to view details</p></div><button type="button" onClick={loadMyMomoDeposits} className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-bold text-blue-300">↻ Refresh</button></div>
+                            <div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold text-base">Deposit activity</h2><p className="text-[11px] text-slate-400">{momoRequests.length} request{momoRequests.length===1?'':'s'} · Tap a deposit to view details</p></div><button type="button" disabled={momoListLoading} onClick={loadMyMomoDeposits} className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-bold text-blue-300 disabled:opacity-50">{momoListLoading?'Loading…':'↻ Refresh'}</button></div>
                             {momoRequests.length? <div className="space-y-2">{momoRequests.map(req=>{const outstanding=Math.max(0,Number(req.requested_amount||0)-Number(req.verified_amount||0));const expanded=expandedMomoRequestId===req.id;return <div key={req.id} className="rounded-xl border border-white/10 bg-[#071020] overflow-hidden">
                               <button type="button" aria-expanded={expanded} onClick={()=>setExpandedMomoRequestId(expanded?'':req.id)} className="w-full min-w-0 p-3 flex items-center gap-3 text-left hover:bg-white/[.03]">
                                 <span className="h-9 w-9 shrink-0 rounded-lg bg-blue-500/10 text-blue-300 grid place-items-center text-sm">₵</span>
@@ -2073,7 +2110,38 @@
       );
     }
 
-    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    // Keep a visible recovery screen if a component render fails instead of leaving a blank page.
+    class ErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { hasError: false };
+      }
+      static getDerivedStateFromError() {
+        return { hasError: true };
+      }
+      componentDidCatch(error, info) {
+        console.error("QuickMax interface error:", error, info);
+      }
+      render() {
+        if (this.state.hasError) {
+          return (
+            <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: "24px", background: "#050811", color: "#fff", fontFamily: "system-ui,sans-serif" }}>
+              <div style={{ width: "100%", maxWidth: "440px", padding: "28px", border: "1px solid #26364f", borderRadius: "18px", background: "#0b1628", textAlign: "center" }}>
+                <div style={{ fontSize: "22px", fontWeight: 800 }}>QuickMax is recovering</div>
+                <p style={{ color: "#aab8cc", fontSize: "14px", lineHeight: 1.6, margin: "12px 0 20px" }}>This page encountered an unexpected display error. Your account and order records have not been changed by this screen.</p>
+                <button onClick={() => window.location.reload()} style={{ width: "100%", padding: "13px 16px", border: 0, borderRadius: "10px", background: "#1e6bff", color: "#fff", fontWeight: 700, cursor: "pointer" }}>Reload QuickMax</button>
+                <p style={{ color: "#8191a8", fontSize: "12px", marginTop: "16px" }}>Need help? Inhra.recruitment@gmail.com</p>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(
+      <ErrorBoundary><App /></ErrorBoundary>
+    );
   </script>
 </body>
 </html>
