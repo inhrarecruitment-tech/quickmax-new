@@ -1309,12 +1309,18 @@
       }, [quotes, selService, selCountry]);
 
       const triggerInstall = async () => {
+        const alreadyInstalled = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        if (alreadyInstalled) {
+          notify('QuickMax is already installed on this device.');
+          return;
+        }
         if (deferredPrompt) {
           const promptEvent = deferredPrompt;
           setDeferredPrompt(null);
           await promptEvent.prompt();
           const choice = await promptEvent.userChoice;
           if (choice?.outcome === 'accepted') notify('QuickMax installation started.');
+          else notify('Installation was cancelled. You can install QuickMax whenever you are ready.');
         } else {
           setInstallTab(isIos ? 'ios' : 'android');
           setInstallOpen(true);
@@ -2226,8 +2232,8 @@
 
                   <section className="max-w-7xl mx-auto px-4">
                     <div className="qm-glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div><div className="text-xs font-bold text-[#60A5FA] uppercase">Progressive Web App &bull; {platform}</div><h2 className="text-lg font-extrabold">Install QuickMax App on Android or iPhone</h2><p className="text-xs text-slate-400">{isIos ? 'On iPhone: open QuickMax in Safari, tap Share, then select Add to Home Screen.' : 'Install directly from your browser—not an App Store or Play Store app.'}</p></div>
-                      <div className="flex gap-2 shrink-0"><button onClick={triggerInstall} className="px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-bold">Install App</button><button onClick={() => setInstallOpen(true)} className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Install Guide</button></div>
+                      <div><div className="text-xs font-bold text-[#60A5FA] uppercase">QuickMax mobile app</div><h2 className="text-lg font-extrabold">Get QuickMax on your phone</h2><p className="text-xs text-slate-400">Install for faster access from your home screen.</p></div>
+                      <button onClick={triggerInstall} className="px-6 py-3.5 rounded-xl bg-[#1E6BFF] hover:bg-blue-600 text-sm font-extrabold qm-electric-shadow shrink-0">↓ &nbsp; INSTALL QUICKMAX</button>
                     </div>
                   </section>
 
@@ -2294,6 +2300,16 @@
                 </div>
               </footer>
             </>
+          )}
+
+          {page !== 'admin' && (
+            <a href="https://wa.me/233249530892" target="_blank" rel="noopener noreferrer"
+              aria-label="Chat with QuickMax customer care on WhatsApp"
+              className="fixed right-4 bottom-20 lg:bottom-6 z-40 flex items-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white px-4 py-3 shadow-2xl border border-white/20 font-extrabold text-xs"
+              style={{boxShadow:'0 12px 30px rgba(22,163,74,.32)'}}>
+              <span aria-hidden="true" className="text-lg">☏</span>
+              <span>Customer Care</span>
+            </a>
           )}
 
           {installOpen && (
