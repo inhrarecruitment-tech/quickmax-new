@@ -2175,7 +2175,7 @@
 
                   <section className="max-w-7xl mx-auto px-4 space-y-6">
                     <div className="flex justify-between items-center"><h2 className="text-2xl font-extrabold">Featured International Countries</h2><button onClick={() => go('services')} className="text-sm font-bold text-[#60A5FA]">Explore all countries &rarr;</button></div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{countryOptions.filter((c) => c.featured).map((c) => <div key={c.code} className="qm-glass-card rounded-2xl p-5 flex justify-between items-center"><div className="flex items-center gap-3"><Flag code={c.code} /><div><div className="font-bold">{c.name}</div><div className="text-xs font-mono text-slate-400">{c.dial} &bull; {c.region}</div></div></div><button onClick={() => { setSelCountry(c.code); go('services'); }} className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Explore</button></div>)}</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{countryOptions.slice(0, 6).map((c) => <div key={c.code} className="qm-glass-card rounded-2xl p-5 flex justify-between items-center"><div className="flex items-center gap-3"><Flag code={c.code} /><div><div className="font-bold">{c.name}</div><div className="text-xs font-mono text-slate-400">{c.dial} &bull; {c.region}</div></div></div><button onClick={() => { setSelCountry(c.code); go('services'); }} className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Explore</button></div>)}</div>
                   </section>
 
                   <section className="max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-8">
