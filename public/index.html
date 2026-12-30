@@ -553,7 +553,11 @@
         RO: (<><rect width="20" height="40" fill="#002B7F"/><rect x="20" width="20" height="40" fill="#FCD116"/><rect x="40" width="20" height="40" fill="#CE1126"/></>),
         HU: (<><rect width="60" height="13.4" fill="#CD2A3E"/><rect y="13.3" width="60" height="13.4" fill="#FFF"/><rect y="26.6" width="60" height="13.4" fill="#436F4D"/></>),
       };
-      return <svg viewBox="0 0 60 40" className={className}>{m[code] || m.GB}</svg>;
+      if (!m[code]) {
+        const flag = String(code || '').toUpperCase().split('').map((letter) => String.fromCodePoint(127397 + letter.charCodeAt(0))).join('');
+        return <span role="img" aria-label={code + ' flag'} className={className + ' inline-flex items-center justify-center bg-white/5 text-3xl leading-none'}>{flag || '🏳️'}</span>;
+      }
+      return <svg viewBox="0 0 60 40" className={className}>{m[code]}</svg>;
     }
 
     function Logo({ compact = false }) {
@@ -669,13 +673,13 @@
             if (!response.ok) throw new Error("QuickMax could not retrieve the 5SIM country directory (HTTP " + response.status + ").");
             const data = await response.json();
             if (!Array.isArray(data.countries)) throw new Error("The country service returned an invalid response.");
-            const normalized = data.countries.map((country) => ({
-              ...country,
-              code: String(country.code || '').trim().toUpperCase(),
-              name: String(country.name || '').trim(),
-              dial: String(country.dial || ''),
-              region: 'International'
-            })).filter((country) => /^[A-Z]{2}$/.test(country.code) && country.name)
+            const europeCodes = new Set(['AL','AD','AT','BY','BE','BA','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT','LV','LI','LT','LU','MT','MD','MC','ME','NL','MK','NO','PL','PT','RO','RU','SM','RS','SK','SI','ES','SE','CH','UA','GB','VA']);
+            const popularCodes = new Set(['US','CA']);
+            const allowedCodes = new Set([...europeCodes, ...popularCodes]);
+            const normalized = data.countries.map((country) => {
+              const code = String(country.code || '').trim().toUpperCase();
+              return { ...country, code, name: String(country.name || '').trim(), dial: String(country.dial || ''), region: europeCodes.has(code) ? 'Europe' : 'Popular' };
+            }).filter((country) => /^[A-Z]{2}$/.test(country.code) && country.name && allowedCodes.has(country.code))
               .filter((country, index, list) => list.findIndex((item) => item.code === country.code) === index)
               .sort((a, b) => a.name.localeCompare(b.name));
             if (!normalized.length) throw new Error("5SIM returned no supported non-African countries. Please try again shortly.");
@@ -1462,7 +1466,7 @@
             { key: 'settings', label: 'Settings', icon: 'settings' },
           ];
 
-      const filteredCountries = useMemo(() => countryOptions.filter((c) => (c.name.toLowerCase().includes(search.toLowerCase()) || c.dial.includes(search)) && (region === 'All' || c.region === region)), [search, region]);
+      const filteredCountries = useMemo(() => countryOptions.filter((c) => (c.name.toLowerCase().includes(search.trim().toLowerCase()) || c.dial.includes(search.trim())) && (region === 'All' || c.region === region)), [countryOptions, search, region]);
       const filteredServices = useMemo(() => SERVICES.filter((s) => s.name.toLowerCase().includes(srvSearch.toLowerCase()) && (srvCat === 'All' || s.cat === srvCat)), [srvSearch, srvCat]);
       const quickResults = useMemo(() => {
         const q = topSearch.trim().toLowerCase();
@@ -1790,7 +1794,7 @@
                           <div className="relative flex-1"><input value={srvSearch} onChange={(e) => setSrvSearch(e.target.value)} placeholder="Find WhatsApp, Telegram, Google..." className="w-full px-4 py-3.5 rounded-xl bg-[#0A1428] border border-white/10 text-sm outline-none focus:border-[#1E6BFF]" /></div>
                           <select value={srvCat} onChange={(e) => setSrvCat(e.target.value)} className="px-4 py-3.5 rounded-xl bg-[#0A1428] border border-white/10 text-sm"><option value="All">All service types</option><option value="Messaging">Messaging</option><option value="Productivity">Productivity</option><option value="Fintech & Cloud">Fintech & Cloud</option><option value="Social">Social</option></select>
                         </div>
-                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3"><div><h2 className="font-extrabold text-lg">Available services</h2><p className="text-xs text-slate-400 mt-1">Live availability and starting prices for the selected country.</p></div><div className="flex items-center gap-2"><label className="text-[11px] text-slate-400">Price preview:</label><select value={selCountry} onChange={(e) => setSelCountry(e.target.value)} className="max-w-[190px] px-3 py-2.5 rounded-xl bg-[#0A1428] border border-white/10 text-xs"><option value="" disabled>Select country</option>{countryOptions.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></div></div>
+                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3"><div><h2 className="font-extrabold text-lg">Available services</h2><p className="text-xs text-slate-400 mt-1">Live availability and starting prices for the selected country.</p></div><div className="flex items-center gap-2"><label className="text-[11px] text-slate-300 font-semibold">View prices for</label><select aria-label="Choose country to preview service prices" value={selCountry} onChange={(e) => setSelCountry(e.target.value)} className="max-w-[210px] px-3 py-2.5 rounded-xl bg-[#0A1428] border border-white/10 text-xs"><option value="" disabled>Select country</option>{countryOptions.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select><p className="text-[10px] text-slate-500 sm:text-right">Changing this updates the displayed availability and prices. It does not place an order.</p></div></div>
                         {quotesErr && <div className="rounded-xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">{quotesErr}</div>}
                         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                           {filteredServices.map((s) => {
@@ -1826,7 +1830,7 @@
                           </div>
                         </div>
                         {countriesError && <div role="alert" className="qm-glass-card rounded-2xl p-5 border border-rose-500/30 bg-rose-500/5"><div className="font-bold text-sm text-rose-200">Countries could not be loaded</div><p className="text-xs text-slate-300 mt-2">{countriesError}</p><button onClick={() => setCountryReload((value) => value + 1)} className="mt-4 px-4 py-2.5 rounded-xl bg-[#1E6BFF] text-xs font-extrabold">Retry country list</button></div>}
-                        {!countriesError && <div className="flex flex-col sm:flex-row gap-3"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search country or dial code..." className="flex-1 px-4 py-3 rounded-xl bg-[#0A1428] border border-white/10 text-sm outline-none focus:border-[#1E6BFF]" /><select value={region} onChange={(e) => setRegion(e.target.value)} className="px-4 py-3 rounded-xl bg-[#0A1428] border border-white/10 text-sm"><option>All</option><option>International</option></select></div>}
+                        {!countriesError && <div className="flex flex-col sm:flex-row gap-3"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search country or dial code..." className="flex-1 px-4 py-3 rounded-xl bg-[#0A1428] border border-white/10 text-sm outline-none focus:border-[#1E6BFF]" /><select value={region} onChange={(e) => setRegion(e.target.value)} className="px-4 py-3 rounded-xl bg-[#0A1428] border border-white/10 text-sm"><option value="All">All countries</option><option value="Europe">Europe</option><option value="Popular">USA & Canada</option></select></div>}
                         {countriesLoading && <div className="qm-glass-card rounded-2xl p-8 text-center text-sm text-slate-300">Loading all supported international countries from 5SIM…</div>}
                         {!countriesLoading && !countriesError && <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
                           {filteredCountries.map((country) => <button key={country.code} onClick={() => { setSelCountry(country.code); setSelOperator(''); go('operators'); }} className="qm-glass-card rounded-2xl p-4 text-left border border-white/10 hover:border-[#1E6BFF] hover:bg-[#1E6BFF]/10 transition-all">
