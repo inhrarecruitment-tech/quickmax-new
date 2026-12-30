@@ -859,12 +859,9 @@ async function getQuotes(countryCode, env) {
     }
 
     const operators = Array.from(operatorMap.values())
-      .filter((item) => item.operator !== "any")
-      .sort((a, b) => {
-        // In-stock options first, then lowest customer price.
-        if ((a.availableCount > 0) !== (b.availableCount > 0)) return a.availableCount > 0 ? -1 : 1;
-        return a.priceGhs - b.priceGhs;
-      });
+      // Only show operators that currently have at least one available number.
+      .filter((item) => item.operator !== "any" && item.availableCount > 0)
+      .sort((a, b) => a.priceGhs - b.priceGhs);
 
     if (!operators.length) continue;
 
