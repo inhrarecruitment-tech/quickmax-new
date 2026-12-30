@@ -64,9 +64,16 @@ async function getFiveSimCountries() {
   const payload = await response.json();
   const entries = Array.isArray(payload) ? payload.map((item) => [item.slug || item.name || item.text_en, item]) : Object.entries(payload || {});
   return entries.map(([slug, item]) => {
-    const code = String(item.iso || item.iso_code || item.countryCode || item.code || "").toUpperCase();
-    const name = String(item.text_en || item.name || item.title || slug || "").trim();
-    const dial = String(item.prefix || item.phone_code || item.dial_code || "");
+    // 5SIM returns iso and prefix as objects, e.g. { "gb": 1 } and { "+44": 1 }.
+    // Also accept string formats in case the provider changes its response.
+    const firstKey = (value) => value && typeof value === "object" && !Array.isArray(value)
+      ? Object.keys(value)[0] || ""
+      : value;
+    const rawCode = firstKey(item?.iso || item?.iso_code || item?.countryCode || item?.code || "");
+    const code = String(rawCode || "").trim().toUpperCase();
+    const name = String(item?.text_en || item?.name || item?.title || slug || "").trim();
+    const rawDial = firstKey(item?.prefix || item?.phone_code || item?.dial_code || "");
+    const dial = String(rawDial || "");
     return { code, name, dial, slug: String(slug).toLowerCase(), region: "International" };
   }).filter((item) => /^[A-Z]{2}$/.test(item.code) && item.name && !AFRICAN_COUNTRY_CODES.has(item.code)).sort((a, b) => a.name.localeCompare(b.name));
 }
