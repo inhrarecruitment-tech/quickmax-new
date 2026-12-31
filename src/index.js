@@ -35,7 +35,7 @@ function secureAssetResponse(response) {
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: corsHeaders,
+    headers: { ...corsHeaders, "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" },
   });
 }
 
