@@ -480,7 +480,7 @@
       const base = QUICKMAX_CONFIG.WORKER_API_URL.replace(/\/$/, '');
       const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
       if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-      const res = await fetch(`${base}${path}`, { ...options, headers });
+      const res = await fetch(`${base}${path}`, { ...options, headers, cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || data.message || `Request failed (${res.status})`);
       return data;
@@ -1327,14 +1327,25 @@
         if (!hasWorker) {
           setQuotes([]);
           setQuotesErr('Live 5SIM quotes require Cloudflare Worker configuration (WORKER_API_URL).');
+          setQuotesLoading(false);
           return;
         }
         const quoteCountry = page === 'admin' ? priceCountry : selCountry;
         let stop = false;
-        setQuotesLoading(true); setQuotesErr('');
-        workerFetch(`/api/5sim/prices?country=${encodeURIComponent(quoteCountry)}`, accessToken)
-          .then((r) => { if (!stop) setQuotes(r.quotes || []); })
-          .catch((e) => { if (!stop) setQuotesErr(e.message || 'Unable to load supplier quotes.'); })
+        // Never leave a previous customer's/country's operator list visible while fresh stock loads.
+        setQuotes([]);
+        setQuotesLoading(true);
+        setQuotesErr('');
+        workerFetch(`/api/5sim/prices?country=${encodeURIComponent(quoteCountry)}`, accessToken, {
+          headers: { 'Cache-Control': 'no-cache' }
+        })
+          .then((r) => { if (!stop) setQuotes(Array.isArray(r.quotes) ? r.quotes : []); })
+          .catch((e) => {
+            if (!stop) {
+              setQuotes([]);
+              setQuotesErr(e.message || 'Unable to load supplier quotes.');
+            }
+          })
           .finally(() => { if (!stop) setQuotesLoading(false); });
         return () => { stop = true; };
       }, [page, selCountry, priceCountry, accessToken]);
