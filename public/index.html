@@ -1336,7 +1336,7 @@
         setQuotes([]);
         setQuotesLoading(true);
         setQuotesErr('');
-        workerFetch(`/api/5sim/prices?country=${encodeURIComponent(quoteCountry)}`, accessToken, {
+        workerFetch(`/api/5sim/prices?country=${encodeURIComponent(quoteCountry)}`, null, {
           headers: { 'Cache-Control': 'no-cache' }
         })
           .then((r) => { if (!stop) setQuotes(Array.isArray(r.quotes) ? r.quotes : []); })
