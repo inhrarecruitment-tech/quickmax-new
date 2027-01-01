@@ -5,6 +5,15 @@ import { readFileSync } from "node:fs";
 const worker = readFileSync("src/index.js", "utf8");
 const refundSql = readFileSync("supabase/instant_refund_quickmax_order.sql", "utf8");
 
+test("shared operator quotes do not require customer authentication", () => {
+  const start = worker.indexOf('url.pathname === "/api/5sim/prices"');
+  const end = worker.indexOf("\n      }", start);
+  const route = worker.slice(start, end);
+  assert.ok(start >= 0 && end > start, "shared quote route exists");
+  assert.match(route, /getQuotes\\(country, env\\)/);
+  assert.doesNotMatch(route, /getUser\\(/);
+});
+
 test("virtual-number purchase requires an authenticated customer", () => {
   const start = worker.indexOf("async function createVirtualNumber");
   const body = worker.slice(start, worker.indexOf("\nasync function getOrder", start));
