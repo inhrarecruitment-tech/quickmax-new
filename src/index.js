@@ -1684,7 +1684,8 @@ export default {
       }
 
       if (url.pathname === "/api/5sim/prices" && request.method === "GET") {
-        await getUser(request, env);
+        // Supplier stock and prices are shared catalogue data, not customer data.
+        // Keep this read-only endpoint public so new accounts can load the same inventory.
         const country = url.searchParams.get("country") || "GB";
         return json({ quotes: await getQuotes(country, env) });
       }
