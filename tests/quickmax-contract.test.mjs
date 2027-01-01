@@ -10,8 +10,8 @@ test("shared operator quotes do not require customer authentication", () => {
   const end = worker.indexOf("\n      }", start);
   const route = worker.slice(start, end);
   assert.ok(start >= 0 && end > start, "shared quote route exists");
-  assert.match(route, /getQuotes\\(country, env\\)/);
-  assert.doesNotMatch(route, /getUser\\(/);
+  assert.match(route, /getQuotes\(country, env\)/);
+  assert.doesNotMatch(route, /getUser\(/);
 });
 
 test("virtual-number purchase requires an authenticated customer", () => {
