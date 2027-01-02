@@ -1514,14 +1514,19 @@ async function cancelOrder(orderId, user, env, ctx) {
 
   // Return the wallet credit immediately; supplier cancellation continues in
   // the Worker's background task and is tracked separately.
-  if (ctx?.waitUntil) ctx.waitUntil(requestSupplierCancellation(order, env));
-  else await requestSupplierCancellation(order, env);
-
-  await notifyQuickMaxCustomer(
-    env, order.user_id, "Refund credited to your wallet",
-    "Your QuickMax wallet has been refunded. Supplier cancellation is being finalized separately.",
-    "quickmax-order-refunded"
-  ).catch(() => {});
+  // Keep both follow-up operations off the customer response path. Each
+  // task handles its own failure so a slow notification provider cannot delay
+  // confirmation after the wallet refund has been verified.
+  const followUp = Promise.allSettled([
+    requestSupplierCancellation(order, env),
+    notifyQuickMaxCustomer(
+      env, order.user_id, "Refund credited to your wallet",
+      "Your QuickMax wallet has been refunded. Supplier cancellation is being finalized separately.",
+      "quickmax-order-refunded"
+    ),
+  ]);
+  if (ctx?.waitUntil) ctx.waitUntil(followUp);
+  else await followUp;
 
   return json({
     success: true,
