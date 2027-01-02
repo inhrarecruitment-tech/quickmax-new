@@ -35,6 +35,16 @@ test("customer cancellation enforces 90 seconds and prevents refund after SMS", 
   assert.match(body, /rpc\/refund_quickmax_order/);
 });
 
+test("customer refund response schedules supplier cancellation and notification in background", () => {
+  const start = worker.indexOf("async function cancelOrder");
+  const end = worker.indexOf("\nasync function scheduledRefunds", start);
+  const body = worker.slice(start, end);
+  assert.ok(start >= 0 && end > start, "cancellation handler exists");
+  assert.match(body, /const followUp = Promise\.allSettled\(/);
+  assert.match(body, /ctx\.waitUntil\(followUp\)/);
+  assert.ok(body.indexOf("refunded_at") < body.indexOf("ctx.waitUntil(followUp)"));
+});
+
 test("automatic ten-minute refund performs a final supplier refresh first", () => {
   const start = worker.indexOf("async function scheduledRefunds");
   const end = worker.indexOf("\nexport default", start);
